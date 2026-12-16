@@ -173,3 +173,5 @@ Tools: `cadproof_design`, `cadproof_plate` (source build), `cadproof_schema`, `c
 ## Contribute
 
 Good first checks: countersinks, keyways, O-ring grooves, sheet-metal bends, 3D-print clearances, hole edge distance. See [AGENTS.md](AGENTS.md). MIT license.
+
+MCP Registry identifier — `mcp-name: io.github.aishasalim/cadproof`

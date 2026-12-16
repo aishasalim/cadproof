@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aishasalim/cadproof",
+  "title": "Cadproof",
+  "description": "Generate STEP parts and KiCad layouts, inspect geometry and check ISO fits and tolerances.",
+  "version": "0.2.0",
+  "repository": {
+    "url": "https://github.com/aishasalim/cadproof",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "cadproof",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ]
+    }
+  ]
+}
