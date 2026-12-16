@@ -8,9 +8,15 @@ The 1.4 MB Apple Silicon binary includes the STEP reader, mounting plate generat
 
 [Still image](examples/enclosure.png) · [KiCad input](examples/controller.kicad_pcb) · [Design parameters](examples/case.toml)
 
-## Install the Claude Code plugin
+## Install Cadproof
 
-Build the current binary from a checkout with `cargo install --locked --path .`. Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
+[Download the MCP bundle](https://github.com/aishasalim/cadproof/releases/latest/download/cadproof.mcpb) for clients that support MCPB, or [get a native binary](https://github.com/aishasalim/cadproof/releases/latest) for the CLI and Claude Code. The [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.aishasalim%2Fcadproof/versions/latest) lists the current bundle and checksum.
+
+The bundle includes macOS and Linux binaries for ARM64 and x86-64, and Windows x86-64. A Node launcher selects the local executable. For advanced geometry, set `CADPROOF_PYTHON` to a Python interpreter with the [hardware dependencies](requirements-hardware.txt).
+
+### Claude Code plugin
+
+Install a native binary or build from a checkout with `cargo install --locked --path .`. Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
 
 ```text
 /plugin marketplace add aishasalim/cadproof
@@ -22,7 +28,7 @@ Try asking Claude to make a 90 × 60 × 3 mm mounting plate with four M3 holes i
 
 ## Generate an enclosure from KiCad
 
-Build from this checkout for the new generation tools. The published v0.1.0 installer provides the original verification tools.
+Run this example in a checkout with Rust and uv available.
 
 ```sh
 cargo build --release --locked
@@ -77,7 +83,7 @@ Open [the playground](http://127.0.0.1:8733/) to generate a STEP plate locally. 
 
 ## Generate a mounting plate
 
-The source build includes `cadproof_plate`. Try this in Claude Code with the source-built MCP server registered.
+Try this in Claude Code with the plugin or MCP server enabled.
 
 > Make a 90 × 60 × 3 mm PCB mounting plate with four M3 clearance holes centered 5 mm from each adjacent edge. Save as backplate.step and report the hole diameter.
 
@@ -92,7 +98,7 @@ cargo build --release --locked
 
 Use `pitch = [80, 50]` for centered X and Y hole spacing or `inset = 5` for equal distances from the edges. All lengths are in mm. Generation requires a new file and rejects intersecting holes or edges. It does not establish manufacturing margins, load capacity or actual PCB alignment.
 
-## Install the released verifier
+## Install the CLI and MCP server
 
 Paste this to your agent:
 
@@ -158,7 +164,7 @@ For board-derived geometry, inspect the board first and provide missing componen
 | `shaft`, `bearing` | Goodman fatigue and yield, ISO 281 L10 life |
 | `derate` | Electrical part stress against its rating |
 
-Tools: `cadproof_design`, `cadproof_plate` (source build), `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
+Tools: `cadproof_design`, `cadproof_plate`, `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
 
 ## Limits
 
