@@ -1,0 +1,8 @@
+{
+  "name": "cadproof",
+  "version": "0.1.0",
+  "description": "Check AI-written CAD against engineering standards: holes, fits, tolerances, bolts, strength, fatigue.",
+  "author": { "name": "aishasalim" },
+  "repository": "https://github.com/aishasalim/cadproof",
+  "license": "MIT"
+}

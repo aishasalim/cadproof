@@ -1,0 +1,7 @@
+pub mod checks;
+pub mod mcp;
+pub mod model;
+pub mod standards;
+pub mod step;
+
+pub const SCHEMA: &str = include_str!("schema.toml");

@@ -1,0 +1,7 @@
+{
+  "name": "cadproof",
+  "owner": { "name": "aishasalim" },
+  "plugins": [
+    { "name": "cadproof", "source": "./", "description": "Check AI-written CAD against engineering standards." }
+  ]
+}

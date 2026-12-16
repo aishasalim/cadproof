@@ -1,0 +1,10 @@
+{
+    "mcpServers": {
+        "cadproof": {
+            "command": "cadproof",
+            "args": [
+                "mcp"
+            ]
+        }
+    }
+}
