@@ -5,6 +5,7 @@ permissions: { contents: write }
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: macos-latest, target: aarch64-apple-darwin }
@@ -14,7 +15,7 @@ jobs:
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     defaults: { run: { shell: bash } }
-    env: { GH_TOKEN: "${{ github.token }}", T: "${{ matrix.target }}" }
+    env: { T: "${{ matrix.target }}" }
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add "$T"
@@ -24,5 +25,42 @@ jobs:
           f=cadproof-$T.tar.gz
           tar czf "$f" -C "target/$T/release" "cadproof$([ "$RUNNER_OS" = Windows ] && echo .exe)"
           if command -v sha256sum >/dev/null; then sha256sum "$f"; else shasum -a 256 "$f"; fi > "$f.sha256"
-          gh release create "$GITHUB_REF_NAME" --generate-notes 2>/dev/null || true
-          gh release upload "$GITHUB_REF_NAME" "$f" "$f.sha256" --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-${{ matrix.target }}
+          path: cadproof-*.tar.gz*
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: binary-*
+          merge-multiple: true
+          path: dist
+      - run: |
+          test "v$(jq -r .version server.json)" = "$GITHUB_REF_NAME"
+          (cd dist && sha256sum -c *.sha256)
+          python3 distribution/bundle.py
+          unzip -q dist/cadproof.mcpb -d /tmp/cadproof-test
+          echo '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | node /tmp/cadproof-test/launch.cjs | jq -e '.result.tools | length > 0'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+  registry:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: { contents: read, id-token: write }
+    steps:
+      - name: Publish the signed-in repository's bundle to the MCP Registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" -p server.json
+          gh release download v1.8.34 --repo modelcontextprotocol/registry -p mcp-publisher_linux_amd64.tar.gz
+          echo "30151c42b54148b753b35822aad96b3c408455adbd253a88a41acf94b00a8692  mcp-publisher_linux_amd64.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher_linux_amd64.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish

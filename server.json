@@ -3,7 +3,7 @@
   "name": "io.github.aishasalim/cadproof",
   "title": "Cadproof",
   "description": "Generate STEP parts and KiCad layouts, inspect geometry and check ISO fits and tolerances.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "repository": {
     "url": "https://github.com/aishasalim/cadproof",
     "source": "github"
@@ -12,7 +12,7 @@
     {
       "registryType": "cargo",
       "identifier": "cadproof",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" }

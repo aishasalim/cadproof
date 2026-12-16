@@ -1,0 +1,3 @@
+*.step text eol=lf
+*.step.in text eol=lf
+*.sh text eol=lf

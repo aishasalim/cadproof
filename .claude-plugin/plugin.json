@@ -1,6 +1,6 @@
 {
   "name": "cadproof",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Rust CLI and MCP server for parametric CAD, KiCad PCB layouts, STEP inspection and ISO fits. Optional CadQuery enclosure and assembly generation.",
   "author": {
     "name": "aishasalim"
