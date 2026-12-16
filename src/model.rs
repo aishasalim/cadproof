@@ -6,6 +6,10 @@ use serde::Deserialize;
 pub struct Project {
     pub project: Info,
     #[serde(default)]
+    pub thermal: Vec<Thermal>,
+    #[serde(default)]
+    pub manufacturing: Vec<Manufacturing>,
+    #[serde(default)]
     pub hole: Vec<Hole>,
     #[serde(default)]
     pub beam: Vec<Beam>,
@@ -249,4 +253,31 @@ pub struct Bearing {
 
 pub fn parse(text: &str) -> Result<Project, String> {
     toml::from_str(text).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Thermal {
+    pub name: String,
+    pub ambient_c: f64,
+    pub power_w: f64,
+    pub resistance_k_w: f64,
+    pub max_c: f64,
+    pub capacity_j_k: Option<f64>,
+    pub seconds: Option<f64>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag="process", rename_all="snake_case", deny_unknown_fields)]
+pub enum Process {
+    Fdm { wall: f64, line_width: f64, perimeters: u32 },
+    Cnc { inside_radius: f64, cutter_diameter: f64 },
+    SheetMetal { bend_radius: f64, thickness: f64, min_ratio: f64 },
+    Injection { draft_deg: f64, min_draft_deg: f64 },
+}
+#[derive(Deserialize)]
+pub struct Manufacturing {
+    pub name: String,
+    #[serde(flatten)]
+    pub rule: Process,
 }

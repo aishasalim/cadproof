@@ -1,4 +1,5 @@
 //! Rectangular KiCad boards. Local coordinates: bottom left origin, Y up.
+mod router;
 use serde::{Deserialize, Serialize};
 use sexp::{Atom, Sexp};
 use std::fmt::Write;
@@ -271,6 +272,7 @@ pub struct Blank {
     thickness: f64,
     #[serde(default)]
     holes: Vec<[f64; 3]>,
+    autoroute: Option<router::Rules>,
     #[serde(default)]
     headers: Vec<Header>,
     #[serde(default)]
@@ -279,6 +281,11 @@ pub struct Blank {
     keepouts: Vec<[f64; 4]>,
 }
 pub fn blank(spec: Blank) -> R<String> {
+    let mut routed = String::new();
+    validate(spec.width, spec.height, spec.thickness, &spec.holes)?;
+    if let Some(rules) = &spec.autoroute {
+        router::route(&mut routed, &spec, rules)?;
+    }
     let Blank {
         width: w,
         height: h,
@@ -287,8 +294,9 @@ pub fn blank(spec: Blank) -> R<String> {
         headers,
         tracks,
         keepouts,
+        autoroute: _,
     } = spec;
-    validate(w, h, t, &holes)?;
+
     let mut s = format!(
         r#"(kicad_pcb (version 20221018) (generator cadproof)
  (general (thickness {t})) (paper "A4")
@@ -299,6 +307,7 @@ pub fn blank(spec: Blank) -> R<String> {
 "#
     );
     layout(&mut s, w, h, headers, tracks, keepouts)?;
+    s.push_str(&routed);
     for (i, [x, y, d]) in holes.into_iter().enumerate() {
         writeln!(s,r#" (footprint "MountingHole:MountingHole_{d}mm" (layer "F.Cu") (at {x} {})
  (attr exclude_from_pos_files exclude_from_bom)
@@ -307,4 +316,68 @@ pub fn blank(spec: Blank) -> R<String> {
     }
     s.push_str(")\n");
     Ok(s)
+}
+
+/// A layer overlay from the emitted KiCad entities. Zones are not filled.
+pub fn overlay(data: &str, board: &Board) -> R<String> {
+    let root = sexp::parse(data).map_err(|e| e.to_string())?;
+    let (w, h) = (board.width, board.height);
+    let mut svg = format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="920" viewBox="-2 -2 {} {}">
+<rect x="-2" y="-2" width="100%" height="100%" fill="#102a34"/>
+<rect width="{w}" height="{h}" rx="0.3" fill="#193e49"/>"##,
+        w + 4.,
+        h + 10.
+    );
+    for z in children(&root, "zone").filter(|z| field(z, "keepout").is_ok()) {
+        if word(field(z, "layer")?, 1) != "F.Cu" {
+            continue;
+        }
+        svg.push_str("<polygon points=\"");
+        for p in children(field(field(z, "polygon")?, "pts")?, "xy") {
+            let [x, y] = xy(p)?;
+            write!(svg, "{x},{y} ").unwrap()
+        }
+        svg.push_str("\" fill=\"#885660\"/>");
+    }
+    for (layer, color) in [("B.Cu", "#6dbbff"), ("F.Cu", "#ffae63")] {
+        for t in children(&root, "segment") {
+            if word(field(t, "layer")?, 1) != layer {
+                continue;
+            }
+            let [x, y] = xy(field(t, "start")?)?;
+            let [a, b] = xy(field(t, "end")?)?;
+            let width = num(field(t, "width")?, 1)?;
+            writeln!(svg,r#"<path d="M{x} {y} L{a} {b}" stroke="{color}" stroke-width="{width}" stroke-linecap="round"/>"#).unwrap();
+        }
+    }
+    let mut ring = |x: f64, y: f64, d: f64, hole: f64| {
+        writeln!(svg,r##"<circle cx="{x}" cy="{y}" r="{}" fill="#f9dc94"/><circle cx="{x}" cy="{y}" r="{}" fill="#102a34"/>"##,d/2.,hole/2.).unwrap()
+    };
+    for &[x, y, d] in &board.holes {
+        ring(x, h - y, d + 0.18, d)
+    }
+    for f in children(&root, "footprint").filter(|f| word(f, 1) == "Cadproof:PinHeader") {
+        let [x, y] = xy(field(f, "at")?)?;
+        for p in children(f, "pad") {
+            let [a, b] = xy(field(p, "at")?)?;
+            ring(
+                x + a,
+                y + b,
+                num(field(p, "size")?, 1)?,
+                num(field(p, "drill")?, 1)?,
+            )
+        }
+    }
+    for v in children(&root, "via") {
+        let [x, y] = xy(field(v, "at")?)?;
+        ring(
+            x,
+            y,
+            num(field(v, "size")?, 1)?,
+            num(field(v, "drill")?, 1)?,
+        )
+    }
+    writeln!(svg,r##"<text x="0" y="{}" font-size="{}" font-family="monospace" fill="white"><tspan fill="#ffae63">F.Cu</tspan>   <tspan fill="#6dbbff">B.Cu</tspan>   <tspan fill="#ffa4ae">Keepout</tspan>   {w} x {h} mm</text></svg>"##,h+4.,(w/25.).min(2.)).unwrap();
+    Ok(svg)
 }

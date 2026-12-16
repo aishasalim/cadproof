@@ -3,6 +3,10 @@ use std::{path::Path, process::ExitCode};
 
 const USAGE: &str = "cadproof: STEP inspection, ISO fits and engineering calculations
 
+  cadproof compile <device.toml> <new-dir>  build a PCB, enclosure, BOM and checks
+  cadproof revise <dir> <patch.toml> <new-dir> [--fix]  revise a saved device
+  cadproof diff <old> <new>                 compare revisions, STEP files or boards
+  cadproof components                       display component dimensions
   cadproof design|fix <spec.toml> <new-dir> generate hardware or repair screw clearances
   cadproof schema design                    print the design format
   cadproof inspect <file.kicad_pcb>         extract outline, mounting holes and footprints
@@ -14,11 +18,30 @@ const USAGE: &str = "cadproof: STEP inspection, ISO fits and engineering calcula
   cadproof check <file.toml> [part.step]    print the JSON report
                                          exit 0 pass, 1 fail, 2 error, 3 incomplete";
 
+fn design_result(report: serde_json::Value) -> u8 {
+    let code = match report["verdict"].as_str() {
+        Some("fail") => 1,
+        Some("incomplete") => 3,
+        Some("pass") => 0,
+        _ => 2,
+    };
+    println!("{report:#}");
+    code
+}
+
 fn run(args: &[&str]) -> Result<u8, String> {
     let print = |v: serde_json::Value| println!("{v:#}");
     match args {
         ["schema", "design"] => print!("{}", cadproof::design::FORMAT),
-        [cmd @ ("design" | "fix"), spec, out] => {
+        ["components"] => print(cadproof::device::library()),
+        ["diff", a, b] => print(cadproof::revision::diff(a, b)?),
+        ["schema", "device"] => print!("{}", cadproof::device::EXAMPLE),
+        ["revise", base, patch, out, opts @ ..] if opts.is_empty() || opts == ["--fix"] => {
+            let text = std::fs::read_to_string(patch).map_err(|e| e.to_string())?;
+            let report = cadproof::revision::revise(base, &text, Path::new(out), !opts.is_empty())?;
+            return Ok(design_result(report));
+        }
+        [cmd @ ("design" | "fix" | "compile"), spec, out] => {
             let text = std::fs::read_to_string(spec).map_err(|e| e.to_string())?;
             let result = cadproof::design::run(
                 &text,
@@ -26,11 +49,7 @@ fn run(args: &[&str]) -> Result<u8, String> {
                 Path::new(out),
                 *cmd == "fix",
             )?;
-            let incomplete = result["verdict"] == "incomplete";
-            print(result);
-            if incomplete {
-                return Ok(3);
-            }
+            return Ok(design_result(result));
         }
         ["inspect", path] if path.ends_with(".kicad_pcb") => {
             print(serde_json::json!(cadproof::design::board(Path::new(path))?))

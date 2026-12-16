@@ -71,6 +71,8 @@ pub fn run(p: &Project, cad: Option<&[Feature]>) -> Result<Report, String> {
             }
         };
     }
+    each!(p.thermal, thermal, "thermal");
+    each!(p.manufacturing, manufacturing, "manufacturing");
     each!(p.beam, beam, "beam");
     each!(p.fit, fit, "fit");
     each!(p.stack, stack, "stack");
@@ -584,4 +586,47 @@ fn bearing(b: &Bearing) -> Result<Check, String> {
         fix: (!pass).then(|| format!("Choose a bearing with a dynamic rating of at least {:.0} N.", p * (want * 60. * rpm / 1e6).powf(1. / a))),
         basis: "ISO 281 basic rating life, 90% reliability. You supply C and the equivalent load P. Not included: static load, lubrication, dirt, speed limit.",
     })
+}
+
+fn thermal(x: &Thermal) -> Result<Check, String> {
+    range(-273.15, x.ambient_c)?;
+    range(-273.15, x.max_c)?;
+    let rise = non_negative("power",x.power_w)? * positive("resistance",x.resistance_k_w)?;
+    let steady = x.ambient_c + rise;
+    let mut values = vals(&[("steady_c",steady),("margin_c",x.max_c-steady)]);
+    range(steady,steady)?;
+    match (x.capacity_j_k, x.seconds) {
+        (Some(c),Some(t)) => {
+            let tau = positive("capacity",c)? * x.resistance_k_w;
+            range(tau,tau)?;
+            values.insert("time_constant_s".into(), tau);
+            values.insert("transient_c".into(), x.ambient_c-rise*(-non_negative("seconds",t)?/tau).exp_m1());
+        }
+        (None,None) => (),
+        _ => return Err("give both capacity_j_k and seconds for transient analysis".into())
+    }
+    let pass=steady<=x.max_c;
+    Ok(Check {name:x.name.clone(),kind:"thermal",pass,values,
+        summary:format!("Steady state {steady:.2} °C, limit {} °C",x.max_c),
+        fix:(!pass).then(||"Reduce dissipated power, ambient temperature or measured thermal resistance and recalculate.".into()),
+        basis:"Single lumped thermal resistance at constant power from ambient. Verdict uses steady state. Excludes hotspots, changing airflow and transient loads."})
+}
+
+fn manufacturing(x: &Manufacturing) -> Result<Check, String> {
+    use Process::*;
+    let (feature,actual,required,unit,fix) = match x.rule {
+        Fdm{wall,line_width,perimeters} => ("FDM wall",positive("wall",wall)?,positive("line_width",line_width)?*positive("perimeters",perimeters as f64)?,"mm","Increase wall thickness."),
+        Cnc{inside_radius,cutter_diameter} => ("CNC inside radius",non_negative("inside_radius",inside_radius)?,positive("cutter_diameter",cutter_diameter)?/2.,"mm","Increase the corner radius or use a smaller cutter."),
+        SheetMetal{bend_radius,thickness,min_ratio} => ("Inside bend radius",non_negative("bend_radius",bend_radius)?,positive("thickness",thickness)?*positive("min_ratio",min_ratio)?,"mm","Increase the bend radius for the specified material and tooling."),
+        Injection{draft_deg,min_draft_deg} => {
+            range(0.,draft_deg)?; range(draft_deg,90.)?; range(positive("min_draft_deg",min_draft_deg)?,90.)?;
+            ("Mold draft",draft_deg,min_draft_deg,"degrees","Increase draft along the mold pull direction.")
+        }
+    };
+    range(required,required)?;
+    let pass = actual+1e-9>=required;
+    Ok(Check{name:x.name.clone(),kind:"manufacturing",pass,
+        summary:format!("{feature} {actual:.3} {unit}, minimum {required:.3} {unit}"),
+        values:vals(&[("actual",actual),("required",required)]),fix:(!pass).then(||fix.into()),
+        basis:"Scalar comparison with declared process parameters. Excludes tool access, tolerances, material behavior, print orientation and mold flow. No STEP measurement."})
 }

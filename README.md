@@ -2,11 +2,30 @@
 
 **A Rust CLI and MCP server for parametric CAD, KiCad board layouts and STEP verification.** Generate parts from TOML, inspect exported holes and shafts, and check ISO fits and tolerances.
 
-The 1.4 MB Apple Silicon binary includes the STEP reader, mounting plate generator, KiCad reader and writer, and engineering calculations. Complex solids and assemblies use an optional local CadQuery environment.
+The 1.7 MB Apple Silicon binary includes the STEP reader, mounting plate generator, KiCad reader and writer, and engineering calculations. Complex solids and assemblies use an optional local CadQuery environment.
 
 ![KiCad board, generated enclosure, assembly check and lid export](examples/walkthrough.gif)
 
 [Still image](examples/enclosure.png) · [KiCad input](examples/controller.kicad_pcb) · [Design parameters](examples/case.toml)
+
+## Compile a device
+
+Ask your agent to start from `cadproof_schema` with `format="device"`. The model translates the brief into TOML. Cadproof routes the PCB, generates mechanical parts and reports unresolved checks. Try the [four-wire adapter](examples/device.toml) with a source build and the [hardware environment](#generate-an-enclosure-from-kicad).
+
+```sh
+cadproof compile examples/device.toml adapter
+cadproof revise adapter examples/revise.toml too-low
+cadproof revise adapter examples/revise.toml repaired --fix
+cadproof diff adapter repaired
+```
+
+The first build produces a 68 × 46 mm board, four mounting holes and an enclosure. Look in `electronics/` for the KiCad layout and routing overlay, and `mechanical/` for STEP, STL and PNG files. The top level contains the design history, BOM, assembly instructions and verification report.
+
+![Generated two-layer adapter routing with keepout](examples/routing.svg)
+
+Exit 3 means the files were generated with open checks. The second command intentionally fails with exit 1 because the requested 6 mm headroom leaves too little room. The repaired copy uses 9.6 mm. The original stays unchanged. Errors such as invalid input return 2.
+
+[Compiler reference](COMPILER.md) · [Dimension feedback](examples/dimensions.svg) · [Motion interference](examples/collision.png) · [Benchmark results](bench/README.md)
 
 ## Install Cadproof
 
@@ -65,13 +84,14 @@ Run `cadproof schema design` for the compact format. Use a new output directory 
 
 `cadproof fix design.toml new-dir` changes conflicting screw-hole diameters to ISO 273 medium clearance in a generated copy. The original stays unchanged. Use only when the medium series is intended.
 
-KiCad coordinates in design TOML are millimeters from the bottom left, with Y up. Import supports one rectangular Edge.Cuts outline and round drills in MountingHole footprints. Component envelopes use board-axis dimensions centered on footprint origins. Generated headers use 1 mm drills and 1.7 mm pads. Routing is explicit. Review pin assignments, keepouts and board rules in KiCad. With a compatible `kicad-cli` on PATH, run `cadproof drc board.kicad_pcb` or `cadproof erc circuit.kicad_sch`.
+KiCad coordinates in design TOML are millimeters from the bottom left, with Y up. Import supports one rectangular Edge.Cuts outline and round drills in MountingHole footprints. Component envelopes use board-axis dimensions centered on footprint origins. Generated headers use 1 mm drills and 1.7 mm pads. Specify tracks explicitly or enable two-layer autorouting. Review pin assignments, keepouts and board rules in KiCad. With a compatible `kicad-cli` on PATH, run `cadproof drc board.kicad_pcb` or `cadproof erc circuit.kicad_sch`.
 
 ## Local playground and tests
 
 ```sh
 cargo test --locked
 target/hw/bin/python bench/smoke.py
+target/hw/bin/python bench/device.py
 rustup target add wasm32-unknown-unknown
 sh playground/build.sh
 python3 -m http.server 8733 --bind 127.0.0.1 --directory playground
@@ -164,7 +184,7 @@ For board-derived geometry, inspect the board first and provide missing componen
 | `shaft`, `bearing` | Goodman fatigue and yield, ISO 281 L10 life |
 | `derate` | Electrical part stress against its rating |
 
-Tools: `cadproof_design`, `cadproof_plate`, `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
+Tools: `cadproof_diff`, `cadproof_design`, `cadproof_plate`, `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
 
 ## Limits
 

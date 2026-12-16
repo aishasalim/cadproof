@@ -17,7 +17,7 @@ def run(*args, expected=0):
         raise AssertionError(
             (args, result.returncode, result.stderr, result.stdout[:300])
         )
-    return result.stdout if expected == 0 or expected == 3 else result.stderr
+    return result.stdout if expected in (0, 1, 3) else result.stderr
 
 
 def sample(case):
@@ -119,7 +119,7 @@ def generate(tmp, kind, params):
         )
     if kind == "assembly":
         spec.write_text(spec.read_text().replace("200,0,0", "0,0,0"))
-        assert "collisions" in run("design", spec, tmp / "fail", expected=2)
+        assert "collisions" in run("design", spec, tmp / "fail", expected=1)
 
 
 cases = [

@@ -97,3 +97,23 @@ rating_n = 5000               # dynamic rating C from the catalogue
 load_n = 400                  # equivalent load P
 rpm = 300
 min_hours = 5000
+
+[[thermal]]
+name = "Controller"
+ambient_c = 25
+power_w = 3
+resistance_k_w = 10
+max_c = 70
+capacity_j_k = 6
+seconds = 60
+
+[[manufacturing]]
+name = "Printed shell"
+process = "fdm"
+wall = 2
+line_width = 0.45
+perimeters = 4
+# Other processes use their own fields instead:
+# cnc: inside_radius, cutter_diameter
+# sheet_metal: bend_radius, thickness, min_ratio
+# injection: draft_deg, min_draft_deg

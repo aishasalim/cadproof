@@ -1,0 +1,13 @@
+kind="pcb"
+width=30
+height=30
+thickness=1.6
+headers=[
+ {reference="J1",at=[15,1.2],pitch=2.54,nets=["A"]},
+ {reference="J2",at=[15,28.8],pitch=2.54,nets=["A"]},
+ {reference="J3",at=[1.2,15],pitch=2.54,nets=["B"]},
+ {reference="J4",at=[28.8,15],pitch=2.54,nets=["B"]},
+ {reference="J5",at=[5,5],pitch=2.54,nets=["C"]},
+ {reference="J6",at=[25,25],pitch=2.54,nets=["C"]}
+]
+autoroute={width=0.25,clearance=0.25,zone="A"}

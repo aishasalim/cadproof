@@ -1,6 +1,6 @@
 [package]
 name = "cadproof"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2021"
 description = "Rust CLI and MCP server for parametric CAD, KiCad PCB layouts, STEP inspection and ISO fits. Optional CadQuery enclosure and assembly generation."
 license = "MIT"

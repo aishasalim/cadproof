@@ -1,0 +1,6 @@
+kind="assembly"
+parts=[
+ {name="fixed",file="backplate.step",at=[0,0,0]},
+ {name="slide",file="backplate.step",at=[110,0,0]}
+]
+motion={part="slide",delta=[-220,0,0],samples=12}

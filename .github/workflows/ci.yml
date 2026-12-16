@@ -19,6 +19,7 @@ jobs:
       - run: python -m pip install -r requirements-hardware.txt
       - run: cargo build --release --locked
       - run: python bench/smoke.py
+      - run: python bench/device.py
       - run: rustup target add wasm32-unknown-unknown
       - run: sh playground/build.sh
       - uses: actions/upload-artifact@v4

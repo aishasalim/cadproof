@@ -20,6 +20,9 @@ pub fn run(text: &str, base: &Path, out: &Path, fix: bool) -> Result<Value, Stri
     let parsed: toml::Value = toml::from_str(text).map_err(|e| e.to_string())?;
     let mut spec = serde_json::to_value(parsed).map_err(|e| e.to_string())?;
     let kind = spec["kind"].as_str().ok_or("missing kind")?.to_string();
+    if kind == "device" {
+        return crate::device::compile(spec, out, fix);
+    }
     let mut fixes = vec![];
     if let Some(features) = spec.get_mut("features").and_then(Value::as_array_mut) {
         for (i, f) in features.iter_mut().enumerate() {
@@ -55,6 +58,8 @@ pub fn run(text: &str, base: &Path, out: &Path, fix: bool) -> Result<Value, Stri
                 spec.as_object_mut().unwrap().remove("kind");
                 let data = pcb::blank(serde_json::from_value(spec).map_err(|e| e.to_string())?)?;
                 let b = pcb::read(&data)?;
+                fs::write(out.join("routing.svg"), pcb::overlay(&data, &b)?)
+                    .map_err(|e| e.to_string())?;
                 fs::write(out.join("board.kicad_pcb"), data).map_err(|e| e.to_string())?;
                 json!({"board":b,"verdict":"incomplete","open":["Connectivity, manufacturing rules and DRC unchecked."]})
             }

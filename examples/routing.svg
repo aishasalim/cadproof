@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" viewBox="-2 -2 72 56">
+<rect x="-2" y="-2" width="100%" height="100%" fill="#102a34"/>
+<rect width="68" height="46" rx="0.3" fill="#193e49"/><polygon points="27,28 43,28 43,18 27,18 " fill="#885660"/><path d="M34.08 42 L34.08 29" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M34.08 29 L26 29" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M26 29 L26 17" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M26 17 L34 17" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M34 17 L34 4" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M34 4 L34.08 4" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M29 42 L29 30" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M29 30 L25 30" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M25 30 L25 16" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M25 16 L29 16" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M29 16 L29 4" stroke="#6dbbff" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M31.54 42 L31.54 29" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M31.54 29 L26 29" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M26 29 L26 17" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M26 17 L36 17" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M36 17 L36 4" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M36 4 L36.62 4" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M36.62 42 L36 42" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M36 42 L36 44" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M36 44 L27 44" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M27 44 L27 30" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M27 30 L25 30" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M25 30 L25 16" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M25 16 L31 16" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M31 16 L31 4" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<path d="M31 4 L31.54 4" stroke="#ffae63" stroke-width="0.25" stroke-linecap="round"/>
+<circle cx="5" cy="41" r="1.79" fill="#f9dc94"/><circle cx="5" cy="41" r="1.7" fill="#102a34"/>
+<circle cx="63" cy="41" r="1.79" fill="#f9dc94"/><circle cx="63" cy="41" r="1.7" fill="#102a34"/>
+<circle cx="5" cy="5" r="1.79" fill="#f9dc94"/><circle cx="5" cy="5" r="1.7" fill="#102a34"/>
+<circle cx="63" cy="5" r="1.79" fill="#f9dc94"/><circle cx="63" cy="5" r="1.7" fill="#102a34"/>
+<circle cx="29" cy="42" r="0.85" fill="#f9dc94"/><circle cx="29" cy="42" r="0.5" fill="#102a34"/>
+<circle cx="31.54" cy="42" r="0.85" fill="#f9dc94"/><circle cx="31.54" cy="42" r="0.5" fill="#102a34"/>
+<circle cx="34.08" cy="42" r="0.85" fill="#f9dc94"/><circle cx="34.08" cy="42" r="0.5" fill="#102a34"/>
+<circle cx="36.62" cy="42" r="0.85" fill="#f9dc94"/><circle cx="36.62" cy="42" r="0.5" fill="#102a34"/>
+<circle cx="29" cy="4" r="0.85" fill="#f9dc94"/><circle cx="29" cy="4" r="0.5" fill="#102a34"/>
+<circle cx="31.54" cy="4" r="0.85" fill="#f9dc94"/><circle cx="31.54" cy="4" r="0.5" fill="#102a34"/>
+<circle cx="34.08" cy="4" r="0.85" fill="#f9dc94"/><circle cx="34.08" cy="4" r="0.5" fill="#102a34"/>
+<circle cx="36.62" cy="4" r="0.85" fill="#f9dc94"/><circle cx="36.62" cy="4" r="0.5" fill="#102a34"/>
+<text x="0" y="50" font-size="2" font-family="monospace" fill="white"><tspan fill="#ffae63">F.Cu</tspan>   <tspan fill="#6dbbff">B.Cu</tspan>   <tspan fill="#ffa4ae">Keepout</tspan>   68 x 46 mm</text></svg>

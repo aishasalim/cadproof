@@ -8,3 +8,5 @@ pub const SCHEMA: &str = include_str!("schema.toml");
 pub mod plate;
 pub mod pcb;
 pub mod design;
+pub mod revision;
+pub mod device;

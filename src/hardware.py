@@ -192,7 +192,8 @@ def part(p, d):
 
 def enclosure(p, b, d, notes, bom, req_minimum):
     fields(
-        p, "kind board wall clearance standoff headroom screw lid components min_wall"
+        p,
+        "kind board wall clearance standoff headroom screw lid components min_wall modules",
     )
     wall, gap, stand, head = dims(
         [p[k] for k in ("wall", "clearance", "standoff", "headroom")], 4
@@ -239,13 +240,16 @@ def enclosure(p, b, d, notes, bom, req_minimum):
     bodies = {}
     remaining = list(b["components"])
     for i, c in enumerate(p.get("components", [])):
-        fields(c, "reference size port")
+        fields(c, "reference size port offset")
         matches = [f for f in remaining if f["reference"] == c["reference"]]
         require(len(matches) == 1, "unknown or ambiguous component reference")
         f = matches[0]
         remaining.remove(f)
         a, bh2, t = dims(c["size"], 3)
+        dx, dy = dims(c.get("offset", [0, 0]), 2, -100000)
         x, y, _ = f["at"]
+        x += dx
+        y += dy
         x += margin
         y += margin
         bottom = z + bt if f["layer"] == "F.Cu" else z - t
@@ -286,6 +290,13 @@ def enclosure(p, b, d, notes, bom, req_minimum):
                 "opening intersects a post, edge or other cutout",
             )
             tray = tray.cut(cut)
+    for i, m in enumerate(p.get("modules", [])):
+        fields(m, "part at size")
+        x, y = dims(m["at"], 2)
+        a, bh2, t = dims(m["size"], 3)
+        bodies[f"module_{i}"] = box(
+            a, bh2, t, margin + x - a / 2, margin + y - bh2 / 2, z + bt
+        )
     if remaining:
         notes.append(
             "Missing component envelopes: "
@@ -341,6 +352,86 @@ def preview(parts, path):
     Image.fromarray(frame).resize((900, 600), Image.Resampling.LANCZOS).save(path)
 
 
+def annotate(parts, name, other, overlap, path, fraction):
+    """Project the two solids and actual common volume onto the XY plane."""
+    scene = cq.Compound.makeCompound([parts[name], parts[other]]).BoundingBox()
+    scale = min(820 / scene.xlen, 440 / scene.ylen)
+    image = Image.new("RGB", (900, 600), "#f1f5f9")
+    draw = ImageDraw.Draw(image)
+
+    def project(v):
+        return (
+            450 + (v.x - scene.center.x) * scale,
+            325 - (v.y - scene.center.y) * scale,
+        )
+
+    def paint(shape, color):
+        vertices, triangles = shape.tessellate(0.05, 0.15)
+        pts = [project(v) for v in vertices]
+        for tri in triangles:
+            draw.polygon([pts[i] for i in tri], fill=color)
+
+    paint(parts[other], "#8bb6cd")
+    paint(parts[name], "#55a89b")
+    paint(overlap, "#cf2941")
+    draw.text(
+        (30, 15), f"Interference   /   {name} + {other}", fill="#173348", font_size=24
+    )
+    draw.text(
+        (30, 54),
+        f"{overlap.Volume():.3f} cubic mm of overlap in red   |   XY projection   |   travel {fraction:.1%}",
+        fill="#992434",
+        font_size=17,
+    )
+    image.save(path)
+
+
+def check_motion(parts, motion, out):
+    moving = None
+    samples = 1
+    vector = [0, 0, 0]
+    if motion is not None:
+        fields(motion, "part delta samples")
+        moving = motion["part"]
+        samples = motion["samples"]
+        require(
+            moving in parts and type(samples) == int and 2 <= samples <= 100,
+            "expected an assembly part and 2..100 samples",
+        )
+        vector = dims(motion["delta"], 3, -100000)
+    for i in range(samples):
+        fraction = i / max(1, samples - 1)
+        state = parts.copy()
+        if i:
+            state[moving] = parts[moving].translate(tuple(fraction * d for d in vector))
+        done = {}
+        collisions = []
+        for name, s in state.items():
+            for other, obj in done.items():
+                if i and moving not in (name, other):
+                    continue
+                common = s.intersect(obj)
+                volume = common.Volume()
+                if volume > 1e-6:
+                    if not collisions:
+                        annotate(
+                            state, name, other, common, out / "collision.png", fraction
+                        )
+                    collisions.append({"parts": [name, other], "volume_mm3": volume})
+            done[name] = s
+        if collisions:
+            return {
+                "verdict": "fail",
+                "collisions": collisions,
+                "fraction": fraction,
+                "sample": i,
+                "annotation": "collision.png",
+                "fix": "Inspect the highlighted overlap, adjust placement or travel and rebuild.",
+                "basis": "First failing translation sample. Red shows the first pair. Between-sample interference and surface-only contact are unchecked.",
+            }
+    return None
+
+
 def main(req):
     p = req["spec"]
     out = Path(req["out"])
@@ -351,7 +442,7 @@ def main(req):
             p, req["pcb"], req["clearance_diameter"], notes, bom, req["min_clearance"]
         )
     elif k == "assembly":
-        fields(p, "kind parts")
+        fields(p, "kind parts motion")
         require(1 <= len(p["parts"]) <= 32, "expected 1..32 parts")
         parts = {}
         for item in p["parts"]:
@@ -367,23 +458,21 @@ def main(req):
             )
             shift = dims(item["at"], 3, -100000)
             imported = cq.importers.importStep(str(path)).vals()
-            require(len(imported)==1,"supply one solid per STEP file")
+            require(len(imported) == 1, "supply one solid per STEP file")
             parts[name] = imported[0].translate(tuple(shift))
     else:
         parts = {k: part(p, req["clearance_diameter"])}
-    collisions = []
-    volumes = {}
-    done = {}
     for name, s in parts.items():
         shape_ok(s, name)
-        for other, obj in done.items():
-            volume = s.intersect(obj).Volume()
-            if volume > 1e-6:
-                collisions.append({"parts": [name, other], "volume_mm3": volume})
-        done[name] = s
-        volumes[name] = s.Volume()
-    if collisions:
-        sys.exit(json.dumps({"verdict": "fail", "collisions": collisions}))
+    volumes = {name: s.Volume() for name, s in parts.items()}
+    failed = check_motion(parts, p.get("motion"), out)
+    if failed:
+        print(json.dumps(failed))
+        return
+    if "motion" in p:
+        notes.append(
+            f"Tested {p['motion']['samples']} linear translation samples. Motion between samples and surface contact unchecked."
+        )
     for name, s in parts.items():
         file = str(out / (name + ".step"))
         cq.exporters.export(s, file)
