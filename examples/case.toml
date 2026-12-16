@@ -1,0 +1,10 @@
+kind = "enclosure"
+board = "controller.kicad_pcb"
+wall = 2
+clearance = 0.5
+standoff = 5
+headroom = 12
+screw = "M3"
+lid = "screws"
+min_wall = 1.2
+components = [{reference="J1", size=[10,6,4], port="front"}]

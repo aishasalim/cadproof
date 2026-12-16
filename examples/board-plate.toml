@@ -1,0 +1,4 @@
+kind="backplate"
+board="controller.kicad_pcb"
+screw="M3"
+thickness=3

@@ -1,21 +1,22 @@
 ---
 name: cadproof
-description: Use when you create or change a CAD model or STEP file, or choose a hole size, fit, tolerance, bolt, shaft, bearing, beam or part rating. Checks the real geometry and the numbers against engineering standards.
+description: Use to generate KiCad layouts, PCB enclosures, gears, brackets, shafts, assemblies, PCB backplates and mounting plates or when generating, editing or reviewing CAD with build123d, CadQuery or FreeCAD, inspecting STEP files, sizing mounting holes for PCB enclosures, selecting ISO fits or checking tolerance stacks, fasteners, strength, bearings and electrical derating.
 ---
 
 # cadproof
 
-If the `cadproof_check` tool is missing, the binary is not installed. Ask the user before you run:
+Use the MCP tools when available. If they are missing, try the CLI on PATH or in ~/.local/bin. If neither is available, follow the repository installation instructions.
 
-    curl -fsSL https://raw.githubusercontent.com/aishasalim/cadproof/main/install.sh | sh
+For a rectangular plate with four centered clearance holes, call `cadproof_plate` directly. Provide width, height, thickness, screw (e.g. M3), a new .step output path in step_path and either pitch [X,Y] or inset. All lengths are mm. Ask for missing design dimensions. The tool generates and verifies the holes. Return the path and scope. CLI equivalent: `cadproof plate spec.toml output.step` with the same fields except step_path.
 
-Loop:
+For KiCad, use `cadproof_inspect` with board_path. Read `cadproof_schema` with format=design for hardware generation, then call `cadproof_design` with design_toml and a new output_dir. Use absolute paths. Ask for missing envelope sizes, connector sides and loads. Use fix=true only for intended ISO medium clearances. Report open items even when files are produced. CLI equivalent: `cadproof design spec.toml new-dir`.
 
-1. Call `cadproof_schema` once.
-2. Write the model as code (build123d or CadQuery). Export each part as its own STEP file.
-3. Call `cadproof_check` with the project text and the absolute `step_path`.
-4. On `fail`, apply the fix to the model, export, and check again. Do not weaken a requirement to get a pass.
-5. On `incomplete`, declare each item in `open`, or tell the user why it stays open.
+For engineering verification:
 
-Ask the user for loads and safety factors. Do not invent them.
-Report the verdict together with what each `basis` does not include. A pass is not a safety approval.
+1. Read `cadproof_schema` or run `cadproof schema`. Start the TOML with `[project]` and a `name`.
+2. Use the supplied STEP part or export each edited part separately. Call `cadproof_inspect` with an absolute `step_path` or run `cadproof inspect part.step`.
+3. Write requirements from the design brief. Keep screw sizes, counts and fit requirements independent of the measured geometry. Ask for missing loads and safety factors.
+4. Call `cadproof_check` with `project_toml` and `step_path` or run `cadproof check project.toml part.step`. For calculations alone, omit the STEP path and disclose that geometry was unchecked.
+5. On failure, correct the source model if editing is in scope, re-export and rerun. Preserve the requirements. On incomplete results, resolve each open feature against the brief or report it as unresolved.
+
+Report the verdict, measured dimensions, calculated limits and relevant exclusions from `basis`. A pass is not safety approval. Limit geometry claims to modeled features. Use KiCad for PCB design rules and connectivity.

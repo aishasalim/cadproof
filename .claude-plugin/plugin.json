@@ -1,8 +1,13 @@
 {
   "name": "cadproof",
-  "version": "0.1.0",
-  "description": "Check AI-written CAD against engineering standards: holes, fits, tolerances, bolts, strength, fatigue.",
-  "author": { "name": "aishasalim" },
+  "version": "0.2.0",
+  "description": "Rust CLI and MCP server for parametric CAD, KiCad PCB layouts, STEP inspection and ISO fits. Optional CadQuery enclosure and assembly generation.",
+  "author": {
+    "name": "aishasalim"
+  },
   "repository": "https://github.com/aishasalim/cadproof",
-  "license": "MIT"
+  "license": "MIT",
+  "network": {
+    "hosts": []
+  }
 }

@@ -1,4 +1,4 @@
-//! Minimal MCP server: newline-delimited JSON-RPC on stdio. Tools take text, not paths.
+//! Minimal MCP server: newline-delimited JSON-RPC on stdio. Project text and local STEP paths.
 use crate::{checks, model, step, SCHEMA};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
@@ -6,9 +6,9 @@ use std::io::{self, BufRead, Write};
 /// The host puts this text in the agent's context.
 const INSTRUCTIONS: &str = "cadproof checks CAD parts and engineering numbers against standards. \
 Use it whenever you create or change a CAD model, or choose a hole, fit, tolerance, bolt, section or part rating. \
-Do not state from memory that a design meets a standard. Workflow: \
+For PCB inspection use cadproof_inspect with board_path. For new hardware call cadproof_schema with format=design then cadproof_design. For rectangular four-hole mounting plates, call cadproof_plate directly with dimensions in mm. Return the generated path and verification scope. For other parts, do not state from memory that a design meets a standard. Workflow: \
 1. Call cadproof_schema once. \
-2. Write the model as code (for example build123d or CadQuery) and export each part as STEP. \
+2. Inspect an existing STEP file or export one part per file from the CAD tool. Use cadproof_inspect to identify cylinders. Derive requirements from design intent, never from measured geometry alone. \
 3. Call cadproof_check with the project text and step_path. \
 4. On 'fail', apply the fix to the model, export again and check again. Do not weaken a requirement, a count or a safety factor to get a pass. \
 5. On 'incomplete', declare each item in 'open', or tell the user why it stays open. \
@@ -18,6 +18,19 @@ Report the verdict together with what each 'basis' does not include. A pass is n
 fn call(name: &str, args: &Value) -> Result<Value, String> {
     let cad = || args["step_path"].as_str().map(step::load).transpose();
     match name {
+        "cadproof_design" => {
+            let text=args["design_toml"].as_str().ok_or("missing design_toml")?;
+            let out=args["output_dir"].as_str().ok_or("missing output_dir")?;
+            crate::design::run(text,std::path::Path::new("."),std::path::Path::new(out),args["fix"].as_bool().unwrap_or(false))
+        }
+        "cadproof_schema" if args["format"]=="design"=>Ok(json!(crate::design::FORMAT)),
+        "cadproof_inspect" if args["board_path"].is_string()=>Ok(json!(crate::design::board(std::path::Path::new(args["board_path"].as_str().unwrap()))?)),
+        "cadproof_plate" => {
+            let mut spec = args.clone();
+            let path = spec.as_object_mut().and_then(|o| o.remove("step_path")).ok_or("step_path required")?;
+            let plate: crate::plate::Plate = serde_json::from_value(spec).map_err(|e| e.to_string())?;
+            plate.generate(path.as_str().ok_or("expected output path")?)
+        }
         "cadproof_schema" => Ok(json!(SCHEMA)),
         "cadproof_inspect" => Ok(json!({ "features": cad()?.ok_or("step_path is required")? })),
         "cadproof_check" => {
@@ -41,10 +54,19 @@ pub fn handle(req: &Value) -> Option<Value> {
         "tools/list" => {
             let path = json!({ "type": "string", "description": "Absolute path of a STEP file with one part" });
             json!({ "tools": [
-                { "name": "cadproof_schema", "description": "Get the project format with every section and allowed value.", "inputSchema": { "type": "object", "properties": {} } },
-                { "name": "cadproof_inspect", "description": "List the holes, shafts and partial cylinders that a STEP file really contains.",
-                  "inputSchema": { "type": "object", "required": ["step_path"], "properties": { "step_path": path } } },
-                { "name": "cadproof_check", "description": "Check a design against ISO 273, ISO 286, ISO 898-1, ISO 281, tolerance stack-up, beam, buckling, shaft fatigue, shear, stress concentration and derating rules, and compare it with the STEP file. Returns verdict pass, fail or incomplete, with fixes and open items.",
+                {"name":"cadproof_design","description":"Generate KiCad board blanks, matching backplates, enclosures, brackets, gears, shafts, bearing mounts, fasteners, plates or STEP assemblies. Use cadproof_schema format=design. Use absolute paths and a new output directory. Optional fix corrects ISO medium screw diameters in the copy.",
+                "inputSchema":{"type":"object","required":["design_toml","output_dir"],"properties":{"design_toml":{"type":"string"},"output_dir":{"type":"string"},"fix":{"type":"boolean"}}}},
+                { "name": "cadproof_plate", "description": "Generate and verify a rectangular STEP mounting plate with four ISO clearance holes in one call. All dimensions in mm. Give either pitch [X,Y] center distances or inset from edges to hole centers.",
+                  "inputSchema": {"type":"object","additionalProperties":false,"required":["width","height","thickness","screw","step_path"],"properties":{
+                    "width":{"type":"number"},"height":{"type":"number"},"thickness":{"type":"number"},
+                    "screw":{"enum":["M3","M4","M5","M6","M8","M10","M12","M16","M20"],"type":"string"},
+                    "pitch":{"type":"array","items":{"type":"number"},"minItems":2,"maxItems":2},"inset":{"type":"number"},
+                    "step_path":{"type":"string","description":"New output .step file, never overwritten"}
+                  }}},
+                { "name": "cadproof_schema", "description": "Get verification project format or request format=design for hardware generation.", "inputSchema": { "type": "object", "properties": {"format":{"type":"string","enum":["check","design"]}} } },
+                { "name": "cadproof_inspect", "description": "Inspect a STEP part or rectangular KiCad board. Supply step_path or board_path.",
+                  "inputSchema": { "type": "object", "properties": { "step_path": path, "board_path":{"type":"string"} } } },
+                { "name": "cadproof_check", "description": "After creating or editing CAD, supply step_path to verify hole counts, diameters and nominal fits against the exported STEP part. Calculate ISO 286 fits, tolerance stacks, bolt loads, beam stress, buckling, shaft fatigue, bearing life and electrical derating from declared inputs. Returns pass, fail or incomplete with fixes and open items.",
                   "inputSchema": { "type": "object", "required": ["project_toml"], "properties": {
                       "project_toml": { "type": "string", "description": "Project text in the cadproof_schema format" }, "step_path": path } } },
             ] })

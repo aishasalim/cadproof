@@ -1,0 +1,10 @@
+kind="bracket"
+size=[60,40,30]
+wall=3
+rib=2
+features=[
+ {op="hole",at=[10,10],screw="M4"},
+ {op="hole",at=[50,10],screw="M4"},
+ {op="pocket",at=[6,20],size=[10,8,1]},
+ {op="boss",at=[50,25],height=5,diameter=9}
+]

@@ -1,12 +1,98 @@
 # cadproof
 
-**Vibecode CAD. Let your agent prove that the parts fit.**
+**A Rust CLI and MCP server for parametric CAD, KiCad board layouts and STEP verification.** Generate parts from TOML, inspect exported holes and shafts, and check ISO fits and tolerances.
 
-An MCP server that checks AI-written CAD against engineering standards. It reads the holes and shafts from the exported STEP file itself, so the agent cannot pass with numbers that the model does not have. One Rust binary. No Python, no CAD kernel, no network.
+The 1.4 MB Apple Silicon binary includes the STEP reader, mounting plate generator, KiCad reader and writer, and engineering calculations. Complex solids and assemblies use an optional local CadQuery environment.
+
+![KiCad board, generated enclosure, assembly check and lid export](examples/walkthrough.gif)
+
+[Still image](examples/enclosure.png) · [KiCad input](examples/controller.kicad_pcb) · [Design parameters](examples/case.toml)
+
+## Install the Claude Code plugin
+
+Build the current binary from a checkout with `cargo install --locked --path .`. Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
+
+```text
+/plugin marketplace add aishasalim/cadproof
+/plugin install cadproof@cadproof
+/reload-plugins
+```
+
+Try asking Claude to make a 90 × 60 × 3 mm mounting plate with four M3 holes inset 5 mm. For enclosures, configure the optional Python environment below before starting Claude Code.
+
+## Generate an enclosure from KiCad
+
+Build from this checkout for the new generation tools. The published v0.1.0 installer provides the original verification tools.
+
+```sh
+cargo build --release --locked
+export PATH="$PWD/target/release:$PATH"
+uv venv --python 3.12 target/hw
+uv pip install --python target/hw/bin/python -r requirements-hardware.txt
+export CADPROOF_PYTHON="$PWD/target/hw/bin/python"
+cadproof inspect examples/controller.kicad_pcb
+cadproof design examples/case.toml case-output
+```
+
+The [example design](examples/case.toml) reads the board outline, drill pattern and J1 location from [KiCad](examples/controller.kicad_pcb). It supplies the connector envelope and selects the front wall for the opening. The output includes STEP and STL parts, an assembly STEP, PNG preview, BOM, editable TOML and JSON report. The example exits with **3** because bolt lengths, hardware envelopes, connector reach and manufacturing tolerances remain open.
+
+If you prefer direct MCP registration, skip the plugin and register the source build once from the checkout.
+
+```sh
+claude mcp add --scope local --env CADPROOF_PYTHON="$CADPROOF_PYTHON" cadproof-dev -- "$PWD/target/release/cadproof" mcp
+```
+
+> Use cadproof to make a screwed enclosure for examples/controller.kicad_pcb. Use mm, wall 2, clearance 0.5, standoff 5, headroom 12, screws M3. J1 is 10 × 6 × 4 with a front opening. Save to a new directory and report unresolved checks.
+
+## Design commands
+
+Run `cadproof schema design` for the compact format. Use a new output directory for each run. CLI paths in TOML resolve relative to that file. MCP callers should supply absolute paths.
+
+| Input | Output | Runtime |
+|---|---|---|
+| [PCB](examples/header.toml) | Rectangular two-layer board, mounting holes, pin headers, declared front copper traces and keepouts | Rust |
+| [Backplate](examples/board-plate.toml) | STEP plate matching the board mounting pattern | Rust |
+| [Bracket](examples/bracket.toml), plate | Solids with optional holes, bosses, pockets and bracket rib | CadQuery |
+| Shaft, gear, bearing mount, fastener | Stepped cylinder, sampled involute gear, bored block or simplified screw envelope | CadQuery |
+| Enclosure | Tray, posts, lid, board, declared component envelopes and selected wall openings | CadQuery |
+| Assembly | Translated single-solid STEP parts with pairwise volume interference detection | CadQuery |
+
+`cadproof fix design.toml new-dir` changes conflicting screw-hole diameters to ISO 273 medium clearance in a generated copy. The original stays unchanged. Use only when the medium series is intended.
+
+KiCad coordinates in design TOML are millimeters from the bottom left, with Y up. Import supports one rectangular Edge.Cuts outline and round drills in MountingHole footprints. Component envelopes use board-axis dimensions centered on footprint origins. Generated headers use 1 mm drills and 1.7 mm pads. Routing is explicit. Review pin assignments, keepouts and board rules in KiCad. With a compatible `kicad-cli` on PATH, run `cadproof drc board.kicad_pcb` or `cadproof erc circuit.kicad_sch`.
+
+## Local playground and tests
+
+```sh
+cargo test --locked
+target/hw/bin/python bench/smoke.py
+rustup target add wasm32-unknown-unknown
+sh playground/build.sh
+python3 -m http.server 8733 --bind 127.0.0.1 --directory playground
+```
+
+Open [the playground](http://127.0.0.1:8733/) to generate a STEP plate locally. The 50 CLI cases exercise geometry, ISO fits, PCB mounting patterns, repairs and assemblies. They measure the software independently of any language model.
 
 ![ci](https://github.com/aishasalim/cadproof/actions/workflows/ci.yml/badge.svg)
 
-## Install
+## Generate a mounting plate
+
+The source build includes `cadproof_plate`. Try this in Claude Code with the source-built MCP server registered.
+
+> Make a 90 × 60 × 3 mm PCB mounting plate with four M3 clearance holes centered 5 mm from each adjacent edge. Save as backplate.step and report the hole diameter.
+
+The agent supplies dimensions in one tool call. Rust selects Ø3.4 mm from the ISO 273 medium series, builds the solid, then reads back the STEP geometry to check hole count, centers and diameters. The output is a [STEP solid](examples/backplate.step) with the XY origin at the plate center and the bottom at Z = 0.
+
+From a checkout, run the same example with the [TOML input](examples/backplate.toml).
+
+```sh
+cargo build --release --locked
+./target/release/cadproof plate examples/backplate.toml backplate.step
+```
+
+Use `pitch = [80, 50]` for centered X and Y hole spacing or `inset = 5` for equal distances from the edges. All lengths are in mm. Generation requires a new file and rejects intersecting holes or edges. It does not establish manufacturing margins, load capacity or actual PCB alignment.
+
+## Install the released verifier
 
 Paste this to your agent:
 
@@ -21,7 +107,7 @@ claude mcp add --scope user cadproof -- ~/.local/bin/cadproof mcp
 
 Windows: download the archive from [Releases](https://github.com/aishasalim/cadproof/releases). From source: `cargo install --git https://github.com/aishasalim/cadproof`.
 
-<details><summary>Other MCP clients, and the Claude Code plugin</summary>
+<details><summary>Other MCP clients</summary>
 
 Any client that starts stdio servers:
 
@@ -29,48 +115,36 @@ Any client that starts stdio servers:
 { "mcpServers": { "cadproof": { "command": "/absolute/path/to/cadproof", "args": ["mcp"] } } }
 ```
 
-Claude Code plugin (skill and server; the binary must be on PATH):
-
-```
-/plugin marketplace add aishasalim/cadproof
-/plugin install cadproof@cadproof
-```
-
 </details>
 
-The agent also needs a library that writes STEP, such as [build123d](https://github.com/gumyr/build123d) or CadQuery.
+## Check a real part
 
-## What happens
+From the repository root, inspect the [sample plate](tests/plate.step) exported by build123d and check it against [its design requirements](examples/plate.toml).
 
-You ask:
-
-> can you vibecode me a CAD model? a small aluminium wall bracket plate that holds a 10 mm axle, the axle must turn freely. 4 M6 screws to the wall.
-
-The agent writes the model, exports `bracket.step`, declares what it meant, and calls `cadproof_check`:
-
-```toml
-[[hole]]
-name = "Wall screws"
-purpose = "clearance"
-size = "M6"
-count = 4
-
-[[fit]]
-name = "Axle bore"
-diameter = 10
-hole = "H8"
-shaft = "f7"
-want = "clearance"
+```sh
+cadproof inspect tests/plate.step
+cadproof check examples/plate.toml tests/plate.step
 ```
 
-It gets measured facts back:
+| Feature | Measured in STEP | Requirement | Result |
+|---|---|---|---|
+| Mounting holes | 4 × Ø6.6 mm | Four M6 clearance holes | Pass, within 6.4–7.0 mm |
+| Axle bore | Ø10 mm | H7/g6 clearance fit | 5–29 µm calculated clearance |
+| Locating boss | Ø20 mm | H7/g6 clearance fit | 7–41 µm calculated clearance |
 
-```
-fit   10 H8/f7: make hole 10.000 to 10.022 mm, shaft 9.972 to 9.987 mm; clearance 13 to 50 um
-hole  M6 clearance: model has 4 holes from 6.4 to 7 mm, declared 4
-```
+The STEP file supplies nominal diameters. The tolerance classes come from TOML. Cadproof calculates the clearance range for mating parts manufactured to those limits.
 
-The verdict is `pass`, `fail` with a fix, or `incomplete` with every hole and shaft that nobody declared. On a fail, the agent corrects the model and checks again.
+Change the required screw count to five and the check fails. Remove the locating boss declaration and the verdict becomes `incomplete` because the export contains an unexplained feature.
+
+## Use with Claude Code
+
+With the server registered, try this prompt from the repository root.
+
+> Use cadproof to check tests/plate.step against examples/plate.toml. Report the hole count, calculated clearances and anything you couldn't verify. Leave the files unchanged.
+
+For a new design, ask Claude to export each part separately from build123d, CadQuery or another STEP writer. Have it check the export after each edit against the original requirements.
+
+For board-derived geometry, inspect the board first and provide missing component sizes and orientations.
 
 ## What it checks
 
@@ -84,7 +158,7 @@ The verdict is `pass`, `fail` with a fix, or `incomplete` with every hole and sh
 | `shaft`, `bearing` | Goodman fatigue and yield, ISO 281 L10 life |
 | `derate` | Electrical part stress against its rating |
 
-Tools: `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
+Tools: `cadproof_design`, `cadproof_plate` (source build), `cadproof_schema`, `cadproof_inspect`, `cadproof_check`. The same checks run in CI: `cadproof check project.toml part.step`.
 
 ## Limits
 

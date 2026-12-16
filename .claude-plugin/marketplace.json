@@ -1,7 +1,16 @@
 {
   "name": "cadproof",
-  "owner": { "name": "aishasalim" },
+  "owner": {
+    "name": "aishasalim"
+  },
   "plugins": [
-    { "name": "cadproof", "source": "./", "description": "Check AI-written CAD against engineering standards." }
-  ]
+    {
+      "name": "cadproof",
+      "source": "./",
+      "description": "Rust CLI and MCP server for parametric CAD, KiCad PCB layouts, STEP inspection and ISO fits. Optional CadQuery enclosure and assembly generation."
+    }
+  ],
+  "metadata": {
+    "description": "Parametric CAD, KiCad board layout and STEP checks for Claude Code."
+  }
 }

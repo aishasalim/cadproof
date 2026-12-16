@@ -9,3 +9,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: cargo test --locked
+  hardware:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements-hardware.txt
+      - run: cargo build --release --locked
+      - run: python bench/smoke.py
+      - run: rustup target add wasm32-unknown-unknown
+      - run: sh playground/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cadproof-playground
+          path: playground/

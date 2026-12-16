@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cadproof · Mounting plate</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f7f3;color:#172b31;font:16px system-ui;margin:0}
+header,main,footer{max-width:1070px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ccd5d1}
+strong{font-size:24px;letter-spacing:-1px}
+small,output{font:13px ui-monospace,monospace}
+main{display:grid;grid-template-columns:1fr 2fr;gap:40px;padding-top:54px}
+h1{font-size:32px;letter-spacing:-1px;margin:0 0 30px}
+label{display:flex;justify-content:space-between;align-items:center;margin:14px 0}
+input,select{font:16px monospace;width:110px;padding:10px;background:white;border:1px solid #bdccc8;border-radius:5px}
+figure{margin:0;display:grid;background:radial-gradient(#c0cfce 1px,transparent 1px) 0 0/18px 18px;align-content:center;border:1px solid #d5dcd9;border-radius:8px}
+svg{width:100%;display:block}
+output{display:block;min-height:62px;margin-top:22px;line-height:1.6}
+button{background:#006955;color:white;border:0;padding:15px;font:bold 16px system-ui;border-radius:6px;width:100%;cursor:pointer}
+button:disabled{opacity:.4}
+footer{font-size:14px;color:#486162}
+@media(max-width:720px){main{grid-template-columns:1fr;gap:22px;padding-top:24px}figure{grid-row:1}header small{font-size:11px}}
+</style>
+<header><strong>cadproof</strong><small>RUST / WEBASSEMBLY</small></header>
+<main>
+<section>
+<h1>Mounting plate</h1>
+<form>
+<label>Width (mm)<input type="number" name="w" value="90" step="any" required></label>
+<label>Height (mm)<input type="number" name="h" value="60" step="any" required></label>
+<label>Thickness (mm)<input type="number" name="t" value="3" step="any" required></label>
+<label>Hole inset (mm)<input type="number" name="i" value="5" step="any" required></label>
+<label>Screw<select name="s"><option>M3</option><option>M4</option><option>M5</option><option>M6</option><option>M8</option><option>M10</option><option>M12</option><option>M16</option><option>M20</option></select></label>
+<output aria-live="polite">Loading geometry engine…</output>
+<button disabled>Download STEP ↓</button>
+</form>
+</section>
+<figure><svg viewBox="0 0 620 460" role="img" aria-label="Top view of plate and clearance holes"></svg></figure>
+</main>
+<footer>Runs locally. Checks the four hole centers and ISO 273 medium clearance diameters. Verify material, loads and manufacturing margins separately.</footer>
+<script type="module">
+const form=document.querySelector("form"), button=document.querySelector("button"), svg=document.querySelector("svg"), status=document.querySelector("output")
+let step
+form.onsubmit=e=>{
+  e.preventDefault()
+  if (!step) return
+  const a=document.createElement("a")
+  a.href=URL.createObjectURL(new Blob([step],{type:"model/step"}))
+  a.download="plate.step"
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+try {
+  const {instance}=await WebAssembly.instantiate(await (await fetch("./cadproof.wasm")).arrayBuffer())
+  const api=instance.exports
+  form.oninput=()=>{
+    const {w,h,t,i,s}=Object.fromEntries(new FormData(form))
+    const len=api.generate(+w,+h,+t,+i,+s.slice(1))
+    const result=JSON.parse(new TextDecoder().decode(new Uint8Array(api.memory.buffer,api.data_ptr(),len)))
+    step=result.step
+    button.disabled=!step
+    svg.replaceChildren()
+    if (!step) {status.textContent=result.error;return}
+    const scale=Math.min(480/w,336/h), a=w*scale/2,b=h*scale/2
+    const holes=result.centers.map(([x,y])=>'<circle cx="'+x*scale+'" cy="'+y*scale+'" r="'+result.diameter*scale/2+'" fill="#f6f7f3"/>').join('')
+    svg.innerHTML='<g transform="translate(310 230)" stroke="#124158" stroke-width="1.5"><rect x="'+(-a)+'" y="'+(-b)+'" width="'+2*a+'" height="'+2*b+'" fill="#83bdd9"/>'+holes+'<g stroke="none" fill="#172b31" font-family="monospace" font-size="17" text-anchor="middle"><text y="'+(-b-18)+'">'+Number(w)+' mm</text><text transform="rotate(-90)" y="'+(-a-18)+'">'+Number(h)+' mm</text></g></g>'
+    status.textContent="Verified · 4 × Ø"+result.diameter+" mm\nPitch "+Number((w-2*i).toFixed(5))+" × "+Number((h-2*i).toFixed(5))+" mm"
+    status.style.whiteSpace="pre-line"
+  }
+  form.oninput()
+} catch(e){status.textContent="Build the WebAssembly module and serve this folder over HTTP."}
+</script>
+</html>

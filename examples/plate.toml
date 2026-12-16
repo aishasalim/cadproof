@@ -1,0 +1,22 @@
+[project]
+name = "Mounting plate"
+
+[[hole]]
+name = "Mounting screws"
+purpose = "clearance"
+size = "M6"
+count = 4
+
+[[fit]]
+name = "Axle bore"
+diameter = 10
+hole = "H7"
+shaft = "g6"
+want = "clearance"
+
+[[fit]]
+name = "Locating boss"
+diameter = 20
+hole = "H7"
+shaft = "g6"
+want = "clearance"

@@ -1,8 +1,13 @@
 use cadproof::{checks, mcp, model, step, SCHEMA};
-use std::process::ExitCode;
+use std::{path::Path, process::ExitCode};
 
-const USAGE: &str = "cadproof: standards checks for AI agents that make CAD
+const USAGE: &str = "cadproof: STEP inspection, ISO fits and engineering calculations
 
+  cadproof design|fix <spec.toml> <new-dir> generate hardware or repair screw clearances
+  cadproof schema design                    print the design format
+  cadproof inspect <file.kicad_pcb>         extract outline, mounting holes and footprints
+  cadproof drc|erc <board or schematic>      invoke kicad-cli
+  cadproof plate <spec.toml> <out.step>     generate a four-hole mounting plate
   cadproof mcp                              serve the tools on stdio
   cadproof schema                           print the project format
   cadproof inspect <part.step>              list holes and shafts as JSON
@@ -12,6 +17,59 @@ const USAGE: &str = "cadproof: standards checks for AI agents that make CAD
 fn run(args: &[&str]) -> Result<u8, String> {
     let print = |v: serde_json::Value| println!("{v:#}");
     match args {
+        ["schema", "design"] => print!("{}", cadproof::design::FORMAT),
+        [cmd @ ("design" | "fix"), spec, out] => {
+            let text = std::fs::read_to_string(spec).map_err(|e| e.to_string())?;
+            let result = cadproof::design::run(
+                &text,
+                Path::new(spec).parent().unwrap_or(Path::new(".")),
+                Path::new(out),
+                *cmd == "fix",
+            )?;
+            let incomplete = result["verdict"] == "incomplete";
+            print(result);
+            if incomplete {
+                return Ok(3);
+            }
+        }
+        ["inspect", path] if path.ends_with(".kicad_pcb") => {
+            print(serde_json::json!(cadproof::design::board(Path::new(path))?))
+        }
+        [cmd @ ("drc" | "erc"), path] => {
+            let group = if *cmd == "drc" { "pcb" } else { "sch" };
+            let input = std::fs::canonicalize(path).map_err(|e| e.to_string())?;
+            let report =
+                std::env::temp_dir().join(format!("cadproof-{}-{}", std::process::id(), cmd));
+            std::fs::create_dir(&report).map_err(|e| e.to_string())?;
+            let file = report.join("report.json");
+            let result = std::process::Command::new("kicad-cli")
+                .args([
+                    group,
+                    cmd,
+                    "--exit-code-violations",
+                    "--format",
+                    "json",
+                    "--output",
+                ])
+                .arg(&file)
+                .arg(input)
+                .status();
+            let data = std::fs::read_to_string(&file);
+            let _ = std::fs::remove_file(&file);
+            let _ = std::fs::remove_dir(report);
+            let code = result.map_err(|e| format!("kicad-cli: {e}"))?.code();
+            println!("{}", data.map_err(|e| format!("KiCad report: {e}"))?);
+            return Ok(match code {
+                Some(0) => 0,
+                Some(5) => 1,
+                _ => 2,
+            });
+        }
+        ["plate", spec, path] => {
+            let text = std::fs::read_to_string(spec).map_err(|e| format!("{spec}: {e}"))?;
+            let plate: cadproof::plate::Plate = toml::from_str(&text).map_err(|e| e.to_string())?;
+            print(plate.generate(path)?);
+        }
         ["mcp"] => mcp::serve().map_err(|e| e.to_string())?,
         ["schema"] => print!("{SCHEMA}"),
         ["inspect", path] => print(serde_json::json!(step::load(path)?)),

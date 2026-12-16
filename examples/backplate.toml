@@ -1,0 +1,5 @@
+width = 90
+height = 60
+thickness = 3
+screw = "M3"
+pitch = [80, 50]
