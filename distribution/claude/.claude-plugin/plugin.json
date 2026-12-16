@@ -6,5 +6,16 @@
     "name": "aishasalim"
   },
   "license": "MIT",
-  "repository": "https://github.com/aishasalim/cadproof"
+  "repository": "https://github.com/aishasalim/cadproof",
+  "keywords": [
+    "cad",
+    "kicad",
+    "step",
+    "engineering",
+    "tolerances"
+  ],
+  "homepage": "https://github.com/aishasalim/cadproof",
+  "supportUrl": "https://github.com/aishasalim/cadproof/issues",
+  "privacyPolicyUrl": "https://github.com/aishasalim/cadproof/blob/main/distribution/claude/PRIVACY.md",
+  "documentationUrl": "https://github.com/aishasalim/cadproof/blob/main/distribution/claude/README.md"
 }

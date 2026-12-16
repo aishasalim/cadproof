@@ -16,7 +16,7 @@ The bundle includes macOS and Linux binaries for ARM64 and x86-64, and Windows x
 
 ### Claude Code plugin
 
-Install a native binary or build from a checkout with `cargo install --locked --path .`. Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
+Install a native binary or run `cargo install --locked cadproof` from [crates.io](https://crates.io/crates/cadproof). Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
 
 ```text
 /plugin marketplace add aishasalim/cadproof
