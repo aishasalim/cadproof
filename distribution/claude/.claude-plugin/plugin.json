@@ -1,9 +1,10 @@
 {
-  "name":"cadproof",
-  "version":"0.2.1",
-  "description":"Prepare Cadproof design specifications for mounting plates, KiCad enclosures and STEP verification. Review reports and identify unresolved checks.",
-  "author":{"name":"aishasalim"},
-  "license":"MIT",
-  "repository":"https://github.com/aishasalim/cadproof",
-  "network":{"hosts":[]}
+  "name": "cadproof",
+  "version": "0.2.1",
+  "description": "Prepare Cadproof design specifications for mounting plates, KiCad enclosures and STEP verification. Review reports and identify unresolved checks.",
+  "author": {
+    "name": "aishasalim"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/aishasalim/cadproof"
 }
