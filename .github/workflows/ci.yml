@@ -20,6 +20,7 @@ jobs:
       - run: cargo build --release --locked
       - run: python bench/smoke.py
       - run: python bench/device.py
+      - run: python bench/pico.py --synthetic
       - run: python bench/checks/report.py > target/checks.md && diff -u bench/checks/RESULTS.md target/checks.md
       - run: python bench/geometry/verify.py > target/geometry.md && diff -u bench/geometry/RESULTS.md target/geometry.md
       - run: python bench/paired/report.py && git diff --exit-code -- bench/paired/RESULTS.md

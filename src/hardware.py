@@ -432,10 +432,286 @@ def check_motion(parts, motion, out):
     return None
 
 
+def bore_centers(shape, diameter, height):
+    """Join split cylindrical faces, keeping full-height, inward-facing bores."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+
+    groups = {}
+    for f in shape.Faces():
+        if f.geomType() != "CYLINDER":
+            continue
+        c = BRepAdaptor_Surface(f.wrapped).Cylinder()
+        axis, r = c.Axis().Direction(), c.Radius()
+        if abs(axis.Z()) < 1 - 1e-10 or abs(2 * r - diameter) > 1e-5:
+            continue
+        pos = c.Location()
+        x, y = pos.X(), pos.Y()
+        normal, point = f.normalAt(0.5, 0.5)
+        if normal.x * (point.x - x) + normal.y * (point.y - y) >= 0:
+            continue
+        key = round(x, 5), round(y, 5)
+        groups[key] = groups.get(key, 0) + f.Area()
+    return sorted(
+        k
+        for k, area in groups.items()
+        if math.isclose(area, math.pi * diameter * height, rel_tol=1e-5)
+    )
+
+
+def step_case(req, out):
+    import hashlib
+
+    p = req["spec"]
+    fields(
+        p,
+        "kind board requirements wall lid_thickness clearance standoff headroom opening_width opening_height opening_offset",
+    )
+    r = p["requirements"]
+    fields(
+        r,
+        "sha256 rotate_x mount_diameter mount_count bolt_diameter post_bore min_wall min_lid_gap port plug max_recess",
+    )
+    source = Path(req["base"]) / p["board"]
+    require(source.suffix.lower() in (".step", ".stp"), "expected a STEP board")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    require(digest == r["sha256"], "board SHA-256 differs from locked requirements")
+    angle = r["rotate_x"]
+    require(angle in (-90, 0, 90, 180), "rotate_x must be -90, 0, 90 or 180")
+    raw = cq.importers.importStep(str(source)).solids().vals()
+    require(1 <= len(raw) <= 500, "expected 1..500 board solids")
+    raw = [s.rotate((0, 0, 0), (1, 0, 0), angle) for s in raw]
+    require(all(s.isValid() and s.Volume() > 0 for s in raw), "invalid board solid")
+    raw.sort(key=lambda s: -s.Volume())
+    bb = raw[0].BoundingBox()
+    w, h, bt = bb.xlen, bb.ylen, bb.zlen
+    require(bt < min(w, h), "largest solid must be the horizontal PCB")
+    solids = [s.translate((-bb.xmin, -bb.ymin, -bb.zmin)) for s in raw]
+    mount, bolt, bore, minimum, lid_gap, reach = [
+        number(r[k])
+        for k in (
+            "mount_diameter",
+            "bolt_diameter",
+            "post_bore",
+            "min_wall",
+            "min_lid_gap",
+            "max_recess",
+        )
+    ]
+    require(bolt < min(bore, mount), "bolt needs clearance in both PCB and posts")
+    centers = bore_centers(solids[0], mount, bt)
+    require(
+        type(r["mount_count"]) == int and len(centers) == r["mount_count"] > 0,
+        "mounting hole count differs from STEP or holes are not through bores",
+    )
+    wall, lt, gap, stand, head, ow, oh = [
+        number(p[k])
+        for k in (
+            "wall",
+            "lid_thickness",
+            "clearance",
+            "standoff",
+            "headroom",
+            "opening_width",
+            "opening_height",
+        )
+    ]
+    dx = number(p["opening_offset"], -10000)
+    px, py, pz = dims(r["port"], 3)
+    pw, ph = dims(r["plug"], 2)
+    require(py >= h - 1e-6 and px < w, "port must be on the +Y board edge")
+    edge = [
+        s.BoundingBox() for s in solids[1:] if abs(s.BoundingBox().ymax - py) < 1e-4
+    ]
+    require(
+        edge
+        and any(b.xmin <= px <= b.xmax for b in edge)
+        and min(b.zmin for b in edge) <= pz <= max(b.zmax for b in edge),
+        "no component at declared rear port",
+    )
+    margin = wall + gap
+    width, depth = w + 2 * margin, h + 2 * margin
+    z = wall + stand
+    height = z + bt + head
+    board = cq.Compound.makeCompound([s.translate((margin, margin, z)) for s in solids])
+    top_gap = height - board.BoundingBox().zmax
+    recess = h + margin - py
+    start = margin + px + dx - ow / 2
+    bottom = z + pz - oh / 2
+    post_d = bore + 2 * minimum
+    checks = []
+
+    def test(name, ok, fix, **values):
+        checks.append(
+            dict(
+                name=name, **{"pass": bool(ok)}, values=values, fix=None if ok else fix
+            )
+        )
+
+    def report():
+        return dict(
+            verdict="fail" if any(not c["pass"] for c in checks) else "incomplete",
+            checks=checks,
+            board_sha256=digest,
+            board_size_mm=[w, h, bt],
+            solid_count=len(solids),
+            mounts_xy_mm=centers,
+            basis="Board-local XY from the lower left of the largest solid. Nominal STEP geometry, rectangular rear plug path, declared minimum sections and closed lid only.",
+            open=[
+                "Verify the actual plug and insertion depth, screw heads, nuts, assembly sequence, cooling, other interfaces and printed tolerances physically."
+            ],
+        )
+
+    test(
+        "minimum_sections",
+        min(wall, lt, bottom - wall, start - wall, width - wall - start - ow)
+        >= minimum - 1e-7,
+        "Increase wall, lid thickness or remaining material around the opening.",
+        minimum_mm=minimum,
+        wall_mm=wall,
+        lid_mm=lt,
+        sill_mm=bottom - wall,
+    )
+    test(
+        "lid_gap",
+        top_gap >= lid_gap - 1e-6,
+        "Increase headroom.",
+        actual_mm=top_gap,
+        required_mm=lid_gap,
+    )
+    test(
+        "plug_reach",
+        recess <= reach + 1e-6,
+        "Reduce the board setback or wall thickness.",
+        recess_mm=recess,
+        maximum_mm=reach,
+    )
+    test(
+        "post_spacing",
+        all(
+            min(x + gap, w - x + gap, y + gap, h - y + gap) > post_d / 2
+            for x, y in centers
+        )
+        and all(
+            math.dist(a, b) > post_d for i, a in enumerate(centers) for b in centers[:i]
+        ),
+        "Allow space around every post.",
+    )
+    if any(not c["pass"] for c in checks):
+        return report()
+    tray = box(width, depth, height).cut(
+        box(width - 2 * wall, depth - 2 * wall, height, wall, wall, wall)
+    )
+    # A top-open notch lets the board drop into the tray.
+    tray = tray.cut(
+        box(ow, wall + 2, height - bottom + 1, start, depth - wall - 1, bottom)
+    )
+    lid = box(width, depth, lt, z=height)
+    for x, y in centers:
+        x += margin
+        y += margin
+        tray = drill(tray.fuse(cyl(post_d, stand, x, y, wall)), bore, x, y)
+    # External through-bolt ears keep the lid fasteners outside the PCB footprint.
+    ear = 1.7 + max(minimum, 1.8)
+    require(depth > 4 * ear and wall > 0.5, "insufficient space for lid ears")
+    ears = [(x, y) for x in (-ear + 0.5, width + ear - 0.5) for y in (ear, depth - ear)]
+    for x, y in ears:
+        tray = drill(tray.fuse(cyl(2 * ear, height, x, y)), 3.4, x, y)
+        lid = drill(lid.fuse(cyl(2 * ear, lt, x, y, height)), 3.4, x, y)
+    parts = {}
+    for name, s in [("enclosure", tray.clean()), ("lid", lid.clean())]:
+        shape_ok(s, name)
+        path = str(out / (name + ".step"))
+        cq.exporters.export(s, path)
+        loaded = cq.importers.importStep(path).val()
+        shape_ok(loaded, name)
+        require(
+            math.isclose(s.Volume(), loaded.Volume(), rel_tol=1e-6),
+            "STEP volume changed",
+        )
+        parts[name] = loaded
+    tray, lid = parts.values()
+    target = sorted((round(x + margin, 5), round(y + margin, 5)) for x, y in centers)
+    test(
+        "post_alignment",
+        bore_centers(tray, bore, z) == target,
+        "Restore the PCB mounting pattern.",
+    )
+    bolts = sorted((round(x, 5), round(y, 5)) for x, y in ears)
+    test(
+        "lid_alignment",
+        bore_centers(tray, 3.4, height) == bolts == bore_centers(lid, 3.4, lt)
+        and abs(lid.BoundingBox().zmin - tray.BoundingBox().zmax) < 1e-5,
+        "Align the lid and its bolt holes.",
+    )
+    plug = box(
+        pw, max(recess, 0) + 5, ph, margin + px - pw / 2, margin + py, z + pz - ph / 2
+    )
+    shafts = cq.Compound.makeCompound(
+        [cyl(bolt, z + bt, x + margin, y + margin) for x, y in centers]
+    )
+    scene = {**parts, "board": board, "plug": plug, "bolts": shafts}
+    annotation = {}
+    for a, b in [
+        ("board", "enclosure"),
+        ("board", "lid"),
+        ("lid", "enclosure"),
+        ("plug", "enclosure"),
+        ("plug", "lid"),
+        ("plug", "board"),
+        ("bolts", "board"),
+        ("bolts", "enclosure"),
+    ]:
+        overlap = scene[a].intersect(scene[b])
+        volume = overlap.Volume()
+        test(
+            a + "_vs_" + b,
+            volume <= 1e-6,
+            "Inspect the highlighted interference and adjust the enclosure.",
+            overlap_mm3=volume,
+        )
+        if volume > 1e-6 and not annotation:
+            annotate(scene, a, b, overlap, out / "collision.png", 0)
+            annotation["annotation"] = "collision.png"
+    if any(not c["pass"] for c in checks):
+        for name in parts:
+            (out / (name + ".step")).unlink()
+        return {**report(), **annotation}
+    for name, s in parts.items():
+        require(
+            s.translate((0, 0, -s.BoundingBox().zmin)).exportStl(
+                str(out / (name + ".stl")), 0.02, 0.15
+            ),
+            "STL export failed",
+        )
+    cq.exporters.export(
+        cq.Compound.makeCompound([tray, lid, board]), str(out / "assembly.step")
+    )
+    preview({"tray": tray, "pcb": board}, out / "preview.png")
+    with (out / "bom.csv").open("w", newline="") as file:
+        csv.writer(file).writerows(
+            [
+                ("item", "quantity", "grip_mm"),
+                ("tray", 1, ""),
+                ("lid", 1, ""),
+                ("board", 1, ""),
+                (
+                    f"board bolt and nut, shank {bolt} mm",
+                    len(centers),
+                    round(z + bt, 5),
+                ),
+                ("lid M3 through bolt and nut", 4, round(height + lt, 5)),
+            ]
+        )
+    return report()
+
+
 def main(req):
     p = req["spec"]
     out = Path(req["out"])
     k = p["kind"]
+    if k == "step_case":
+        print(json.dumps(step_case(req, out)))
+        return
     notes, bom = [], []
     if k == "enclosure":
         parts = enclosure(

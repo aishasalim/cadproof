@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/aishasalim/cadproof)](https://github.com/aishasalim/cadproof/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-26796b)](LICENSE)
 
-[![Exploded STEP view of the four-wire adapter with its screw lid, two-layer board and enclosure](docs/adapter.png)](examples/device.toml)
+[![Raspberry Pi Pico enclosure generated around the manufacturer’s STEP model](docs/pico.png)](docs/pico.md)
 
 [Quick start](#quick-start) · [Examples](#examples) · [Benchmarks](#benchmarks) · [Verification](#verification) · [Documentation](#documentation)
 
@@ -26,9 +26,17 @@ Approve the plugin, restart Claude Code in a trusted project and try these two p
 
 The holes should stay **80 × 50 mm apart**. The distances from the hole centers to the left and right edges grow from 5 to 15 mm. Cadproof reads the exported plates back to check hole count, centers and diameters.
 
-Lite bundles the released engine for plates and STEP checks. The adapter above uses the [full source build with CadQuery](docs/design.md#generate-an-enclosure-from-kicad). [Other installation options](docs/install.md)
+Lite bundles the released engine for plates and STEP checks. The Pico enclosure uses the [full source build with CadQuery](docs/pico.md#build-it). [Other installation options](docs/install.md)
 
 ## Examples
+
+### Will the USB cable still fit?
+
+Cadproof imported Raspberry Pi’s Pico R3 STEP model and rebuilt the case through **15 scripted edits**. It preserved the mounting pattern and rejected seven deliberately broken variants, including a [blocked plug path](docs/pico-collision.png). Physical fit remains untested.
+
+[Build and revise the case](docs/pico.md) · [Tray STL](examples/pico/enclosure.stl) · [Lid STL](examples/pico/lid.stl)
+
+### More designs
 
 ![Six generated parts including a mounting plate, ribbed bracket, spur gear, stepped shaft, header board and enclosure](docs/parts.png)
 

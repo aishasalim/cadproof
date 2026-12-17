@@ -1,0 +1,24 @@
+build,edit,verdict,passed,failed_checks,lid_gap_mm,plug_recess_mm
+initial,base,incomplete,14,,3.27,2.3
+revision-01,wall=2.3,incomplete,14,,3.27,2.6
+revision-02,standoff=5,incomplete,14,,3.27,2.6
+revision-03,clearance=1.9,incomplete,14,,3.27,2.9
+revision-04,headroom=5,incomplete,14,,2.27,2.9
+revision-05,opening_width=13,incomplete,14,,2.27,2.9
+revision-06,opening_offset=0.5,incomplete,14,,2.27,2.9
+revision-07,lid_thickness=2.4,incomplete,14,,2.27,2.9
+revision-08,opening_height=7.5,incomplete,14,,2.27,2.9
+revision-09,wall=2.1,incomplete,14,,2.27,2.7
+revision-10,standoff=4,incomplete,14,,2.27,2.7
+revision-11,opening_offset=0,incomplete,14,,2.27,2.7
+revision-12,opening_width=11,incomplete,14,,2.27,2.7
+revision-13,headroom=4.5,incomplete,14,,1.77,2.7
+revision-14,clearance=1.6,incomplete,14,,1.77,2.4
+revision-15,lid_thickness=2,incomplete,14,,1.77,2.4
+failure-0,wall=0.9,fail,3,minimum_sections,1.77,1.2
+failure-1,headroom=2,fail,3,lid_gap,-0.73,2.4
+failure-2,clearance=3,fail,3,plug_reach,1.77,3.8
+failure-3,opening_width=8,fail,13,plug_vs_enclosure,1.77,2.4
+failure-4,opening_offset=2,fail,13,plug_vs_enclosure,1.77,2.4
+failure-5,opening_height=3,fail,13,plug_vs_enclosure,1.77,2.4
+failure-6,"clearance=0.8, opening_width=5",fail,12,board_vs_enclosure plug_vs_enclosure,1.77,1.6

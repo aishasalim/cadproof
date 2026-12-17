@@ -117,16 +117,21 @@ pub fn diff(a: &str, b: &str) -> R<Value> {
 }
 pub fn revise(base: &str, patch: &str, out: &Path, fix: bool) -> R<Value> {
     let mut spec = load(Path::new(base))?;
-    if spec["kind"] != "device" {
-        return Err("use a saved device design as the base".into());
+    if spec["kind"] != "device" && spec["kind"] != "step_case" {
+        return Err("use a saved device or STEP enclosure as the base".into());
     }
     let before = spec.clone();
     merge(&mut spec, toml::from_str(patch).map_err(|e| e.to_string())?);
-    if spec["kind"] != "device" {
+    if spec["kind"] != before["kind"] {
         return Err("cannot change device kind in a revision".into());
     }
+    if spec["kind"] == "step_case" && (spec["board"] != before["board"] || spec["requirements"] != before["requirements"]) {
+        return Err("STEP model and requirements are locked across revisions. Start a new design to change them.".into());
+    }
     let text = toml::to_string(&spec).map_err(|e| e.to_string())?;
-    let mut report = design::run(&text, Path::new("."), out, fix)?;
+    let root = Path::new(base);
+    let dir = if root.is_dir() { root } else { root.parent().unwrap_or(Path::new(".")) };
+    let mut report = design::run(&text, dir, out, fix)?;
     let mut changes = vec![];
     differences(&before, &load(out)?, "", &mut changes);
     report["changes"] = json!(changes);

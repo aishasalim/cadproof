@@ -7,6 +7,7 @@ use std::{
     process::{Command, Stdio},
 };
 pub const FORMAT: &str = include_str!("design.toml");
+pub const STEP_CASE: &str = include_str!("../examples/pico.toml");
 pub fn board(path: &Path) -> Result<pcb::Board, String> {
     if path.extension().and_then(|s| s.to_str()) != Some("kicad_pcb") {
         return Err("expected .kicad_pcb".into());

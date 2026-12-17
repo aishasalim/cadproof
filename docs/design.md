@@ -4,6 +4,10 @@
 
 Run commands from the repository root. Use a new output path for each design.
 
+## Generate a case from a board STEP
+
+[Build and revise a Raspberry Pi Pico case](pico.md) around the imported assembly with protected requirements.
+
 ## Generate a mounting plate
 
 Try this in Claude Code with the plugin or MCP server enabled.
@@ -50,6 +54,8 @@ claude mcp add --scope local --env CADPROOF_PYTHON="$CADPROOF_PYTHON" cadproof-d
 > Use cadproof to make a screwed enclosure for examples/controller.kicad_pcb. Use mm, wall 2, clearance 0.5, standoff 5, headroom 12, screws M3. J1 is 10 × 6 × 4 with a front opening. Save to a new directory and report unresolved checks.
 
 ## Compile a device
+
+![Four-wire adapter](adapter.png)
 
 Ask your agent to start from `cadproof_schema` with `format="device"`. The model translates the brief into TOML. Cadproof routes the PCB, generates mechanical parts and reports unresolved checks. Try the [four-wire adapter](../examples/device.toml) with a source build and the [hardware environment](#generate-an-enclosure-from-kicad).
 

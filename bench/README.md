@@ -6,6 +6,8 @@ See the [paired model results, enclosure revisions and routing tests](paired/REA
 
 [Claude with and without Cadproof MCP, by model and task](checks/RESULTS.md) · [STEP defect detection](checks/RESULTS.md#step-defect-detection)
 
+[Raspberry Pi Pico STEP enclosure](../docs/pico.md) · [15 revisions and seven failed designs](pico-results.csv)
+
 ## External evaluation
 
 [CADGenBench](https://github.com/huggingface/cadgenbench) tests drawing-to-part generation and edits to existing STEP solids. Cadproof has no official score. Our six local briefs use text and the revisions test starts from saved design parameters.

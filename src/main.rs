@@ -4,10 +4,11 @@ use std::{path::Path, process::ExitCode};
 const USAGE: &str = "cadproof: STEP inspection, ISO fits and engineering calculations
 
   cadproof compile <device.toml> <new-dir>  build a PCB, enclosure, BOM and checks
-  cadproof revise <dir> <patch.toml> <new-dir> [--fix]  revise a saved device
+  cadproof revise <dir> <patch.toml> <new-dir> [--fix]  revise a saved device or STEP enclosure
   cadproof diff <old> <new>                 compare revisions, STEP files or boards
   cadproof components                       display component dimensions
   cadproof design|fix <spec.toml> <new-dir> generate hardware or repair screw clearances
+  cadproof schema step_case                 print the STEP enclosure format
   cadproof schema design                    print the design format
   cadproof inspect <file.kicad_pcb>         extract outline, mounting holes and footprints
   cadproof drc|erc <board or schematic>      invoke kicad-cli
@@ -35,6 +36,7 @@ fn run(args: &[&str]) -> Result<u8, String> {
         ["schema", "design"] => print!("{}", cadproof::design::FORMAT),
         ["components"] => print(cadproof::device::library()),
         ["diff", a, b] => print(cadproof::revision::diff(a, b)?),
+        ["schema", "step_case"] => print!("{}", cadproof::design::STEP_CASE),
         ["schema", "device"] => print!("{}", cadproof::device::EXAMPLE),
         ["revise", base, patch, out, opts @ ..] if opts.is_empty() || opts == ["--fix"] => {
             let text = std::fs::read_to_string(patch).map_err(|e| e.to_string())?;
