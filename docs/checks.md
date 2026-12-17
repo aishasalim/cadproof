@@ -21,6 +21,25 @@ The STEP file supplies nominal diameters. The tolerance classes come from TOML. 
 
 Change the required screw count to five and the check fails. Remove the locating boss declaration and the verdict becomes `incomplete` because the export contains an unexplained feature.
 
+## Check a bolt pattern
+
+A plate can have four correctly sized holes and still miss every mounting screw. With a source build, run the [mounting pattern example](../examples/pattern.toml) against the [exported plate](../examples/backplate.step).
+
+```sh
+cadproof check examples/pattern.toml examples/backplate.step
+```
+
+Add both fields to a `[[hole]]` declaration to enable the separate `hole_position` check.
+
+```toml
+centers_xy = [[-40,-25],[40,-25],[-40,25],[40,25]]
+position_tolerance_mm = 0.1
+```
+
+Use the mating part or drawing to set the targets and allowed radial error in the STEP coordinate system. This example assumes an origin at the plate center. The check requires a unique Z-parallel hole in the specified diameter range for each target. It rejects ambiguous matches and reused holes. Without these fields only counts and diameters are checked.
+
+A shift of 0.08 mm in both X and Y gives a radial error of about 0.113 mm and fails this example. The chosen limit is a design requirement, independent of printer accuracy. [See the 14 test plates](../bench/checks/RESULTS.md#step-defect-detection).
+
 ## Use with Claude Code
 
 With the server registered, try this prompt from the repository root.
@@ -47,7 +66,7 @@ Available MCP tools include `cadproof_diff`, `cadproof_design`, `cadproof_plate`
 
 ## Limits
 
-- The STEP reader handles one part per file and reads cylinders only. It does not check hole depth, position or edge distance.
+- The STEP reader handles one part per file and reads cylinders only. It does not check hole depth, arbitrary-axis position or edge distance.
 - Strength checks use the numbers that the agent declares. They use closed-form calculations. They do not run FEA or compare loads with the model.
 - It does not check GD&T or make drawings.
 - Each result has a `basis` that names its method and what it leaves out.

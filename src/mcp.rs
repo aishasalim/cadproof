@@ -73,7 +73,7 @@ pub fn handle(req: &Value) -> Option<Value> {
                 { "name": "cadproof_schema", "description": "Get verification project format or request format=design for parts, device for the full build or components for envelope dimensions.", "inputSchema": { "type": "object", "properties": {"format":{"type":"string","enum":["check","design","device","components"]}} } },
                 { "name": "cadproof_inspect", "description": "Inspect a STEP part or rectangular KiCad board. Supply step_path or board_path.",
                   "inputSchema": { "type": "object", "properties": { "step_path": path, "board_path":{"type":"string"} } } },
-                { "name": "cadproof_check", "description": "After creating or editing CAD, supply step_path to verify hole counts, diameters and nominal fits against the exported STEP part. Calculate ISO 286 fits, tolerance stacks, bolt loads, beam stress, buckling, shaft fatigue, bearing life and electrical derating from declared inputs. Returns pass, fail or incomplete with fixes and open items.",
+                { "name": "cadproof_check", "description": "After creating or editing CAD, supply step_path to verify hole counts, diameters, optional Z-hole XY centers and nominal fits against the exported STEP part. Calculate ISO 286 fits, tolerance stacks, bolt loads, beam stress, buckling, shaft fatigue, bearing life and electrical derating from declared inputs. Returns pass, fail or incomplete with fixes and open items.",
                   "inputSchema": { "type": "object", "required": ["project_toml"], "properties": {
                       "project_toml": { "type": "string", "description": "Project text in the cadproof_schema format" }, "step_path": path } } },
             ] })

@@ -1,0 +1,10 @@
+[project]
+name = "Adapter mounting pattern"
+
+[[hole]]
+name = "Mounting screws"
+purpose = "clearance"
+size = "M3"
+count = 4
+centers_xy = [[-40,-25],[40,-25],[-40,25],[40,25]]
+position_tolerance_mm = 0.1

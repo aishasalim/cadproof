@@ -17,7 +17,7 @@ For engineering verification:
 
 1. Read `cadproof_schema` or run `cadproof schema`. Start the TOML with `[project]` and a `name`.
 2. Use the supplied STEP part or export each edited part separately. Call `cadproof_inspect` with an absolute `step_path` or run `cadproof inspect part.step`.
-3. Write requirements from the design brief. Keep screw sizes, counts and fit requirements independent of the measured geometry. Ask for missing loads and safety factors.
+3. Write requirements from the design brief. Keep screw sizes, counts and fit requirements independent of the measured geometry. For Z-parallel mounting holes, if the schema supports `centers_xy` and `position_tolerance_mm`, use target coordinates and radial limits from the drawing or mating part. Preserve those targets across edits unless the mounting pattern changes. Report position as unchecked if requirements are missing. Ask for missing loads and safety factors.
 4. Call `cadproof_check` with `project_toml` and `step_path` or run `cadproof check project.toml part.step`. For calculations alone, omit the STEP path and disclose that geometry was unchecked.
 5. On failure, correct the source model if editing is in scope, re-export and rerun. Preserve the requirements. On incomplete results, resolve each open feature against the brief or report it as unresolved.
 

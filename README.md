@@ -42,6 +42,14 @@ When you lower the lid too far, Cadproof [marks the conflict](examples/dimension
 
 ## Benchmarks
 
+### With and without Cadproof
+
+Haiku, Sonnet and Opus each reviewed 12 engineering cases twice per condition. All three got every pass/fail decision right. Haiku missed one bearing-life calculation without tools. With Cadproof MCP, all 72 answers included the correct numbers within 0.1% of the references.
+
+[Results by model and task](bench/checks/RESULTS.md) · [Prompts, usage and methodology](bench/checks/README.md)
+
+### STEP generation
+
 Three Claude models generated three plates and three stepped shafts using CadQuery expressions or Cadproof parameters. Each approach passed 54 of 54 attempts. Cadproof used **31–43% fewer output tokens** on these six designs.
 
 ![Haiku STEP exports and output token comparison across three runs](bench/geometry/comparison.svg)
@@ -57,6 +65,8 @@ Each export had to contain one valid solid with at least 99.9999% volume overlap
 [Method and raw replies](bench/geometry/README.md) · [Pass@1 and Pass@3](bench/geometry/RESULTS.md) · [Routing and revision tests](bench/paired/README.md)
 
 ## Verification
+
+A shifted bolt pattern can have the right hole sizes and count. The source build can also [verify hole centers](docs/checks.md#check-a-bolt-pattern) against a drawing. In [14 STEP tests](bench/checks/RESULTS.md#step-defect-detection), specifying the target positions caught six additional defects and accepted all four valid plates.
 
 Cadproof reads nominal hole and shaft diameters from STEP files. Supply tolerance classes to calculate ISO 286 fits. For example, the [sample part](tests/plate.step) has a 10 mm bore. An H7/g6 fit gives **5–29 µm of calculated clearance** if both parts meet their specified limits.
 

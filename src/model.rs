@@ -54,6 +54,8 @@ pub struct Hole {
     pub purpose: HolePurpose,
     pub size: String,
     pub count: usize,
+    pub centers_xy: Option<Vec<[f64; 2]>>,
+    pub position_tolerance_mm: Option<f64>,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq)]

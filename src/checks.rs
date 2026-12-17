@@ -86,6 +86,15 @@ pub fn run(p: &Project, cad: Option<&[Feature]>) -> Result<Report, String> {
     if checks.is_empty() && p.hole.is_empty() {
         open.push("The project declares no checks.".into());
     }
+    for h in &p.hole {
+        match (&h.centers_xy, h.position_tolerance_mm) {
+            (None, None) => (),
+            (Some(points), Some(tol)) if points.len() == h.count && h.count > 0
+                && points.iter().flatten().all(|v| v.is_finite())
+                && tol.is_finite() && tol >= 0. => (),
+            _ => return Err(format!("hole '{}': supply one finite centers_xy pair per hole and a nonnegative position_tolerance_mm together", h.name)),
+        }
+    }
     match cad {
         Some(f) => geometry(p, f, &mut checks, &mut open)?,
         None => open.push("No STEP file was given, so no declared size is verified against the model.".into()),
@@ -103,8 +112,39 @@ pub fn run(p: &Project, cad: Option<&[Feature]>) -> Result<Report, String> {
 /// CAD size comparison tolerance, mm. Absorbs export rounding only.
 const CAD_EPS: f64 = 0.001;
 
+// Require a unique candidate per target. A second declaration cannot reuse a hole.
+fn hole_position(name: &str, points: &[[f64; 2]], tol: f64, (lo, hi): (f64, f64),
+                 cad: &[Feature], claimed: &mut [bool]) -> Check {
+    let mut matched = 0;
+    let mut first_problem = None;
+    for &[x, y] in points {
+        let mut hits = cad.iter().enumerate().filter(|(_, f)| {
+            f.kind == Kind::Hole && (lo - CAD_EPS..=hi + CAD_EPS).contains(&f.diameter_mm)
+                && f.axis[0].hypot(f.axis[1]) <= 1e-8
+                && (f.origin_mm[0] - x).hypot(f.origin_mm[1] - y) <= tol + 1e-10
+        });
+        match (hits.next(), hits.next()) {
+            (Some((i, _)), None) if !claimed[i] => {
+                claimed[i] = true;
+                matched += 1;
+            }
+            _ => { first_problem.get_or_insert((x, y)); }
+        }
+    }
+    Check {
+        kind: "hole_position",
+        name: name.into(),
+        pass: first_problem.is_none(),
+        summary: format!("{matched}/{} unique XY centers within {tol} mm radial error", points.len()),
+        values: vals(&[("matched", matched as f64), ("declared", points.len() as f64), ("tolerance_mm", tol)]),
+        fix: first_problem.map(|(x, y)| format!("Check the STEP origin and hole pattern. Expected one distinct Z-parallel hole at ({x}, {y}) mm within {tol} mm.")),
+        basis: "Radial XY distance in the STEP frame. Requires unique, non-reused Z-parallel holes in the specified diameter range. Excludes depth, edge distance, GD&T and manufacturing variation.",
+    }
+}
+
 fn geometry(p: &Project, cad: &[Feature], checks: &mut Vec<Check>, open: &mut Vec<String>) -> Result<(), String> {
     let mut used = vec![false; cad.len()];
+    let mut positioned = vec![false; cad.len()];
     // Two declarations can ask for the same size, so add up what they need.
     let mut groups: Vec<(f64, f64, f64, usize, Vec<&str>, String)> = vec![];
     for h in &p.hole {
@@ -116,6 +156,9 @@ fn geometry(p: &Project, cad: &[Feature], checks: &mut Vec<Check>, open: &mut Ve
             HolePurpose::Clearance => std_::clearance_hole(&h.size).map_err(at)?,
             HolePurpose::Tapped => std_::tap_hole(&h.size).map_err(at)?,
         };
+        if let (Some(points), Some(tol)) = (&h.centers_xy, h.position_tolerance_mm) {
+            checks.push(hole_position(&h.name, points, tol, (lo, hi), cad, &mut positioned));
+        }
         match groups.iter_mut().find(|g| g.0 == lo && g.2 == hi) {
             Some(g) => {
                 g.3 += h.count;

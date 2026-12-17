@@ -8,6 +8,9 @@ name = "Wall screws"
 purpose = "clearance"         # clearance (ISO 273) | tapped (coarse tap drill)
 size = "M6"                   # M3 M4 M5 M6 M8 M10 M12 M16 M20
 count = 4
+# Optional pair for Z-parallel holes in the STEP coordinate system:
+# centers_xy = [[-40,-25],[40,-25],[-40,25],[40,25]]
+# position_tolerance_mm = 0.1  # maximum radial error per center
 
 [[fit]]                       # ISO 286; nominal diameter is compared with the STEP file
 name = "Axle bore"
