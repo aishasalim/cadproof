@@ -1,5 +1,7 @@
 # Benchmarks
 
+[CadQuery vs Cadproof on six STEP designs](geometry/README.md)
+
 See the [paired model results, enclosure revisions and routing tests](paired/README.md).
 
 ## Plate benchmark

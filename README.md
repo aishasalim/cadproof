@@ -18,6 +18,22 @@ With Node.js and Claude Code 2.1.275 or newer, run this once in Claude Code and 
 
 Restart Claude Code in a trusted project and ask “Make a 90 × 60 × 3 mm mounting plate with four M3 holes inset 5 mm. Save it as STEP and check the spacing.” Expect an 80 × 50 mm hole pattern. Lite downloads the v0.2.1 MCP bundle automatically. For device compilation, use the [full plugin](#claude-code-plugin) with a source build instead.
 
+## Benchmarks
+
+Three Claude models generated the same three plates and three stepped shafts using CadQuery expressions or Cadproof parameters. **All 108 attempts passed** the STEP geometry check. Cadproof used **31–43% fewer output tokens** over three runs.
+
+![Six actual Haiku STEP exports and token usage by model](bench/geometry/comparison.svg)
+
+| Claude 5.5 | CadQuery Pass@1 / @3 | Cadproof Pass@1 / @3 | CadQuery tokens | Cadproof tokens | Reduction |
+|---|---:|---:|---:|---:|---:|
+| Haiku | 6/6 · 6/6 | 6/6 · 6/6 | 8,780 | 4,985 | 43% |
+| Sonnet | 6/6 · 6/6 | 6/6 · 6/6 | 2,523 | 1,697 | 33% |
+| Opus | 6/6 · 6/6 | 6/6 · 6/6 | 2,177 | 1,502 | 31% |
+
+Pass@1 counts first tries. Pass@3 counts designs that passed at least once in three independent runs. Each STEP file had to contain one valid solid with at least 99.9999% volume overlap (IoU) against a reference. Cadproof uses CadQuery for shafts. These figures measure output tokens on two supported part families and exclude input costs and runtime.
+
+[Method and prompts](bench/geometry/README.md) · [Scores and mean IoU](bench/geometry/RESULTS.md) · [Raw responses](bench/geometry/runs.jsonl) · [PCB routing and enclosure revisions](bench/paired/README.md)
+
 ## Compile a device
 
 Ask your agent to start from `cadproof_schema` with `format="device"`. The model translates the brief into TOML. Cadproof routes the PCB, generates mechanical parts and reports unresolved checks. Try the [four-wire adapter](examples/device.toml) with a source build and the [hardware environment](#generate-an-enclosure-from-kicad).
