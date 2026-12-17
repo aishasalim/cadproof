@@ -1,2 +1,4 @@
 target
 /playground/cadproof.wasm
+
+__pycache__/

@@ -1,0 +1,14 @@
+{
+  "name": "cadproof-lite",
+  "version": "0.2.1",
+  "description": "Generate mounting plates, inspect STEP files and check fits with the bundled Cadproof engine. Requires Node.js.",
+  "author": {
+    "name": "aishasalim"
+  },
+  "repository": "https://github.com/aishasalim/cadproof",
+  "license": "MIT",
+  "network": {
+    "hosts": []
+  },
+  "mcpServers": "https://github.com/aishasalim/cadproof/releases/download/v0.2.1/cadproof.mcpb"
+}

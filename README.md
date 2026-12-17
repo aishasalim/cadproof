@@ -8,6 +8,16 @@ The 1.7 MB Apple Silicon binary includes the STEP reader, mounting plate generat
 
 [Still image](examples/enclosure.png) · [KiCad input](examples/controller.kicad_pcb) · [Design parameters](examples/case.toml)
 
+## Try it in Claude Code
+
+With Node.js and Claude Code 2.1.275 or newer, run this once in Claude Code and approve the plugin when prompted.
+
+```text
+/plugin install cadproof-lite --marketplace aishasalim/cadproof
+```
+
+Restart Claude Code in a trusted project and ask “Make a 90 × 60 × 3 mm mounting plate with four M3 holes inset 5 mm. Save it as STEP and check the spacing.” Expect an 80 × 50 mm hole pattern. Lite downloads the v0.2.1 MCP bundle automatically. For device compilation, use the [full plugin](#claude-code-plugin) with a source build instead.
+
 ## Compile a device
 
 Ask your agent to start from `cadproof_schema` with `format="device"`. The model translates the brief into TOML. Cadproof routes the PCB, generates mechanical parts and reports unresolved checks. Try the [four-wire adapter](examples/device.toml) with a source build and the [hardware environment](#generate-an-enclosure-from-kicad).
@@ -25,7 +35,7 @@ The first build produces a 68 × 46 mm board, four mounting holes and an enclosu
 
 Exit 3 means the files were generated with open checks. The second command intentionally fails with exit 1 because the requested 6 mm headroom leaves too little room. The repaired copy uses 9.6 mm. The original stays unchanged. Errors such as invalid input return 2.
 
-[Compiler reference](COMPILER.md) · [Dimension feedback](examples/dimensions.svg) · [Motion interference](examples/collision.png) · [Benchmark results](bench/README.md)
+[Compiler reference](COMPILER.md) · [Dimension feedback](examples/dimensions.svg) · [Motion interference](examples/collision.png) · [Revision tests and model comparison](bench/paired/README.md)
 
 ## Install Cadproof
 
@@ -35,11 +45,12 @@ The bundle includes macOS and Linux binaries for ARM64 and x86-64, and Windows x
 
 ### Claude Code plugin
 
-Install a native binary or run `cargo install --locked cadproof` from [crates.io](https://crates.io/crates/cadproof). Make sure `cadproof` is on Claude Code’s PATH, then run these commands in Claude Code.
+For the compiler on this branch, run `cargo install --locked --path .` from a checkout and configure the hardware environment. For released features, use the published CLI.
+
+Make sure `cadproof` is on Claude Code’s PATH, then run the following in Claude Code.
 
 ```text
-/plugin marketplace add aishasalim/cadproof
-/plugin install cadproof@cadproof
+/plugin install cadproof --marketplace aishasalim/cadproof
 /reload-plugins
 ```
 

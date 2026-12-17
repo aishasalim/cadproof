@@ -8,6 +8,11 @@
       "name": "cadproof",
       "source": "./",
       "description": "Rust CLI and MCP server for parametric CAD, KiCad PCB layouts, STEP inspection and ISO fits. Optional CadQuery enclosure and assembly generation."
+    },
+    {
+      "name": "cadproof-lite",
+      "source": "./distribution/lite",
+      "description": "Generate mounting plates, inspect STEP files and check fits with the bundled Cadproof engine. Requires Node.js."
     }
   ],
   "metadata": {

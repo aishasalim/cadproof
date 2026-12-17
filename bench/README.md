@@ -1,4 +1,8 @@
-# Plate benchmark
+# Benchmarks
+
+See the [paired model results, enclosure revisions and routing tests](paired/README.md).
+
+## Plate benchmark
 
 One run per model with the same four requests in a single prompt. Each model returns a JSON array. The evaluator checks dimension conversion, screw choice and pitch, then generates matching STEP files with Cadproof and checks hole count, diameter and coordinates with Cadproof’s reader. Invalid batches score zero. This small test does not measure autonomous design ability or improvement over an unassisted baseline.
 

@@ -16,10 +16,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -r requirements-hardware.txt
+      - run: python -m pip install -r requirements-hardware.txt kiutils==1.4.8
       - run: cargo build --release --locked
       - run: python bench/smoke.py
       - run: python bench/device.py
+      - run: python bench/paired/report.py && git diff --exit-code -- bench/paired/RESULTS.md
+      - run: python bench/paired/routing.py
+      - run: python bench/paired/revisions.py
       - run: rustup target add wasm32-unknown-unknown
       - run: sh playground/build.sh
       - uses: actions/upload-artifact@v4
