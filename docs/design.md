@@ -1,0 +1,107 @@
+# Design guide
+
+[Cadproof](../README.md) · [Installation](install.md) · [Design guide](design.md) · [Verification](checks.md)
+
+Run commands from the repository root. Use a new output path for each design.
+
+## Generate a mounting plate
+
+Try this in Claude Code with the plugin or MCP server enabled.
+
+> Make a 90 × 60 × 3 mm PCB mounting plate with four M3 clearance holes centered 5 mm from each adjacent edge. Save as backplate.step and report the hole diameter.
+
+The agent supplies dimensions in one tool call. Rust selects Ø3.4 mm from the ISO 273 medium series, builds the solid, then reads back the STEP geometry to check hole count, centers and diameters. The output is a [STEP solid](../examples/backplate.step) with the XY origin at the plate center and the bottom at Z = 0.
+
+From a checkout, run the same example with the [TOML input](../examples/backplate.toml).
+
+```sh
+cargo build --release --locked
+./target/release/cadproof plate examples/backplate.toml backplate.step
+```
+
+Use `pitch = [80, 50]` for centered X and Y hole spacing or `inset = 5` for equal distances from the edges. All lengths are in mm. Generation requires a new file and rejects intersecting holes or edges. It does not establish manufacturing margins, load capacity or actual PCB alignment.
+
+## Generate an enclosure from KiCad
+
+Run this example in a checkout with Rust and uv available.
+
+```sh
+cargo build --release --locked
+export PATH="$PWD/target/release:$PATH"
+uv venv --python 3.12 target/hw
+uv pip install --python target/hw/bin/python -r requirements-hardware.txt
+export CADPROOF_PYTHON="$PWD/target/hw/bin/python"
+cadproof inspect examples/controller.kicad_pcb
+cadproof design examples/case.toml case-output
+```
+
+The [example design](../examples/case.toml) reads the board outline, drill pattern and J1 location from [KiCad](../examples/controller.kicad_pcb). It supplies the connector envelope and selects the front wall for the opening. The output includes STEP and STL parts, an assembly STEP, PNG preview, BOM, editable TOML and JSON report. The example exits with **3** because bolt lengths, hardware envelopes, connector reach and manufacturing tolerances remain open.
+
+![KiCad board, generated enclosure, assembly check and lid export](../examples/walkthrough.gif)
+
+[Still image](../examples/enclosure.png) · [KiCad input](../examples/controller.kicad_pcb) · [Design parameters](../examples/case.toml)
+
+If you prefer direct MCP registration, skip the plugin and register the source build once from the checkout.
+
+```sh
+claude mcp add --scope local --env CADPROOF_PYTHON="$CADPROOF_PYTHON" cadproof-dev -- "$PWD/target/release/cadproof" mcp
+```
+
+> Use cadproof to make a screwed enclosure for examples/controller.kicad_pcb. Use mm, wall 2, clearance 0.5, standoff 5, headroom 12, screws M3. J1 is 10 × 6 × 4 with a front opening. Save to a new directory and report unresolved checks.
+
+## Compile a device
+
+Ask your agent to start from `cadproof_schema` with `format="device"`. The model translates the brief into TOML. Cadproof routes the PCB, generates mechanical parts and reports unresolved checks. Try the [four-wire adapter](../examples/device.toml) with a source build and the [hardware environment](#generate-an-enclosure-from-kicad).
+
+```sh
+cadproof compile examples/device.toml adapter
+cadproof revise adapter examples/revise.toml too-low
+cadproof revise adapter examples/revise.toml repaired --fix
+cadproof diff adapter repaired
+```
+
+The first build produces a 68 × 46 mm board, four mounting holes and an enclosure. Look in `electronics/` for the KiCad layout and routing overlay, and `mechanical/` for STEP, STL and PNG files. The top level contains the design history, BOM, assembly instructions and verification report.
+
+![Generated two-layer adapter routing with keepout](../examples/routing.svg)
+
+Exit 3 means the files were generated with open checks. The second command intentionally fails with exit 1 because the requested 6 mm headroom leaves too little room. The repaired copy uses 9.6 mm. The original stays unchanged. Errors such as invalid input return 2.
+
+[Compiler reference](../COMPILER.md) · [Dimension feedback](../examples/dimensions.svg) · [Motion interference](../examples/collision.png) · [Revision tests and model comparison](../bench/paired/README.md)
+
+## Design commands
+
+With the hardware environment active, generate the gear and shaft from the gallery.
+
+```sh
+cadproof design examples/gear.toml gear-output
+cadproof design examples/shaft.toml shaft-output
+```
+
+
+Run `cadproof schema design` for the compact format. Use a new output directory for each run. CLI paths in TOML resolve relative to that file. MCP callers should supply absolute paths.
+
+| Input | Output | Runtime |
+|---|---|---|
+| [PCB](../examples/header.toml) | Rectangular two-layer board, mounting holes, pin headers, declared front copper traces and keepouts | Rust |
+| [Backplate](../examples/board-plate.toml) | STEP plate matching the board mounting pattern | Rust |
+| [Bracket](../examples/bracket.toml), plate | Solids with optional holes, bosses, pockets and bracket rib | CadQuery |
+| [Shaft](../examples/shaft.toml), [gear](../examples/gear.toml), bearing mount, fastener | Stepped cylinder, sampled involute gear, bored block or simplified screw envelope | CadQuery |
+| Enclosure | Tray, posts, lid, board, declared component envelopes and selected wall openings | CadQuery |
+| Assembly | Translated single-solid STEP parts with pairwise volume interference detection | CadQuery |
+
+`cadproof fix design.toml new-dir` changes conflicting screw-hole diameters to ISO 273 medium clearance in a generated copy. The original stays unchanged. Use only when the medium series is intended.
+
+KiCad coordinates in design TOML are millimeters from the bottom left, with Y up. Import supports one rectangular Edge.Cuts outline and round drills in MountingHole footprints. Component envelopes use board-axis dimensions centered on footprint origins. Generated headers use 1 mm drills and 1.7 mm pads. Specify tracks explicitly or enable two-layer autorouting. Review pin assignments, keepouts and board rules in KiCad. With a compatible `kicad-cli` on PATH, run `cadproof drc board.kicad_pcb` or `cadproof erc circuit.kicad_sch`.
+
+## Local playground and tests
+
+```sh
+cargo test --locked
+target/hw/bin/python bench/smoke.py
+target/hw/bin/python bench/device.py
+rustup target add wasm32-unknown-unknown
+sh playground/build.sh
+python3 -m http.server 8733 --bind 127.0.0.1 --directory playground
+```
+
+Open [the playground](http://127.0.0.1:8733/) to generate a STEP plate locally. The 50 CLI cases exercise geometry, ISO fits, PCB mounting patterns, repairs and assemblies. They measure the software independently of any language model.

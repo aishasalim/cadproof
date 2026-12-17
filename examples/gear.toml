@@ -1,0 +1,5 @@
+kind = "gear"
+teeth = 20
+module = 2
+thickness = 8
+bore = 10

@@ -4,6 +4,14 @@
 
 See the [paired model results, enclosure revisions and routing tests](paired/README.md).
 
+## External evaluation
+
+[CADGenBench](https://github.com/huggingface/cadgenbench) tests drawing-to-part generation and edits to existing STEP solids. Cadproof has no official score. Our six local briefs use text and the revisions test starts from saved design parameters.
+
+For an external run, an agent would need to interpret the [public samples](https://huggingface.co/datasets/HuggingAI4Engineering/cadgenbench-data), including drawings and input STEP files. The current generators cover specific part families. The revision command needs a saved device design and cannot directly edit an arbitrary STEP solid.
+
+Keep unsupported tasks in the denominator. Follow the [submission contract](https://github.com/huggingface/cadgenbench/blob/main/docs/benchmark/submission.md) for each sample’s `output.step`, run metadata and the local validity check. Missing candidates score zero. The hosted evaluator uses private references and publishes submitted results.
+
 ## Plate benchmark
 
 One run per model with the same four requests in a single prompt. Each model returns a JSON array. The evaluator checks dimension conversion, screw choice and pitch, then generates matching STEP files with Cadproof and checks hole count, diameter and coordinates with Cadproof’s reader. Invalid batches score zero. This small test does not measure autonomous design ability or improvement over an unassisted baseline.
